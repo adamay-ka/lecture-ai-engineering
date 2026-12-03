@@ -11,11 +11,13 @@
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import urllib.request
+from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
@@ -102,8 +104,17 @@ def save_webp(img: Image.Image, dest: Path, width: int, quality: int) -> None:
 def ocr(img: Image.Image, psm: int) -> str:
     with tempfile.NamedTemporaryFile(suffix=".png") as f:
         img.save(f.name)
-        r = subprocess.run(["tesseract", f.name, "-", "-l", "jpn", "--psm", str(psm)], capture_output=True, text=True)
+        r = subprocess.run(["tesseract", f.name, "-", "-l", "jpn", "--psm", str(psm)], capture_output=True, text=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"})
     return r.stdout.replace(" ", "")
+
+
+def ink_mask(img: Image.Image) -> np.ndarray:
+    """黒画素のマスク。スキャンの縁に出る影は本文ではないので消す"""
+    ink = np.asarray(img) < 140
+    mx, my = int(img.width * 0.04), int(img.height * 0.02)
+    ink[:, :mx] = ink[:, -mx:] = False
+    ink[:my] = ink[-my:] = False
+    return ink
 
 
 def left_edge(ink: np.ndarray) -> int | None:
@@ -148,14 +159,18 @@ def build_am(exam: str) -> list[dict]:
     pages = []
     for page in fitz.open(qs_pdf):
         img = page_image(page)
-        ink = np.asarray(img) < 140
+        ink = ink_mask(img)
         pages.append((img, ink, left_edge(ink)))
     lefts = sorted(l for _, _, l in pages[2:] if l is not None)
-    left = lefts[len(lefts) // 10]  # 問題ページの「問」の左端
+    base = lefts[len(lefts) // 10]  # 「問」の左端のおおよその位置
 
     out, no = [], 0
-    for img, ink, _ in pages:
+    for img, ink, page_left in pages:
         scale = img.width / 1432
+        # スキャンの位置はページごとに少しずれるので、ページ自身の左端を優先する
+        if page_left is None or page_left > base + 50 * scale:
+            continue
+        left = page_left if page_left > base - 25 * scale else base
         band = ink[:, max(0, left - int(8 * scale)): left + int(34 * scale)].sum(axis=1) >= 2
         rows = np.flatnonzero(band)
         runs, start, prev = [], None, None
@@ -217,8 +232,9 @@ def build_pm(exam: str) -> list[dict]:
     first_page, expect = {}, 1
     for idx, img in enumerate(imgs):
         head = ocr(img.crop((0, 0, img.width, int(img.height * 0.2))), 6)
-        # 「問10」の 0 を読み落とすことがあるので、番号は OCR に頼らず出現順に振る
-        if re.match(r"[問間]\d{0,2}\D", head) and re.search(r"読ん|設問に答え", head[:160]):
+        # 問1・問2 は前に案内文が付く。「問10」の 0 を読み落とすことがあるので番号は出現順に振る
+        m = re.search(r"(?m)^[問間]\d{0,2}[^\d\n(（]", head)
+        if m and re.search(r"読ん|設問に答え", head[m.start(): m.start() + 160]):
             first_page[expect] = idx
             expect += 1
     answers = split_by_question(PDF_DIR / f"{exam}_ap_pm_ans.pdf")
@@ -229,7 +245,7 @@ def build_pm(exam: str) -> list[dict]:
         pages = []
         for idx in range(start, end):
             img = imgs[idx]
-            ink = np.asarray(img) < 140
+            ink = ink_mask(img)
             bottom = content_bottom(ink)
             if ink[:bottom].sum() < 2000:
                 continue  # 白紙ページ
@@ -251,6 +267,11 @@ def build_pm(exam: str) -> list[dict]:
     return out
 
 
+def build_exam(exam: str, with_pm: bool) -> tuple[list[dict], list[dict]]:
+    print("変換:", exam, flush=True)
+    return build_am(exam), build_pm(exam) if with_pm else []
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--download", action="store_true", help="IPA から PDF を取得する")
@@ -260,12 +281,13 @@ def main() -> None:
     if args.download:
         download()
 
+    exams = [e for e in EXAMS if not args.only or e in args.only]
+    jobs = [(e, i < PM_EXAMS or bool(args.only)) for i, e in enumerate(exams)]  # 科目B は容量を抑えるため新しい回だけ
     am, pm = [], []
-    for i, exam in enumerate(e for e in EXAMS if not args.only or e in args.only):
-        print("変換:", exam, flush=True)
-        am += build_am(exam)
-        if i < PM_EXAMS or args.only:  # 科目B は容量を抑えるため新しい回だけ
-            pm += build_pm(exam)
+    with Pool(min(4, len(jobs))) as pool:
+        for a, b in pool.starmap(build_exam, jobs):
+            am += a
+            pm += b
     if not am and not pm:
         sys.exit("PDF がありません。--download を付けて実行してください。")
 
