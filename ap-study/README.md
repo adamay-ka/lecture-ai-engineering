@@ -1,7 +1,7 @@
 # 応用情報 合格アプリ
 
 応用情報技術者試験(令和8年度後期・CBT)に、このアプリだけで合格するための学習アプリです。
-スマホ中心・PC でも使える PWA で、学習記録は端末内に保存し、Google Drive で端末間同期できます。
+スマホ中心・PC でも使える PWA で、学習記録は端末内に保存し、GitHub 経由でスマホと PC の間で同期できます。
 
 | 項目 | 日程(IPA 公式) |
 |---|---|
@@ -26,21 +26,34 @@ npm run dev      # 開発
 npm run build    # dist/ に静的ファイルを出力(任意の静的ホスティングに置けます)
 ```
 
-## 過去問データの取り込み
+## 過去問データ
 
-リポジトリにはオリジナルのサンプル問題だけが入っています。IPA 公開の過去問(2019〜2025年の13回分)は次で取り込みます。
+IPA 公開の過去問(平成31年度春期〜令和7年度秋期の13回分)を `public/data/` に取り込んであります。
+科目A は全13回(1,040問)、科目B は容量を抑えるため新しい8回分です。作り直す場合:
 
 ```bash
-pip install pymupdf pillow
+apt-get install tesseract-ocr tesseract-ocr-jpn
+pip install pymupdf pillow numpy
 python tools/build_data.py --download
 ```
+
+問題冊子はスキャン画像のため、問題は画像として切り出しています。科目A の分野は問番号からの目安です。
+
+## 公開(GitHub Pages)
+
+`.github/workflows/ap-study-pages.yml` が、push のたびにビルドして GitHub Pages に公開します。
+リポジトリの Settings → Pages → Source を「GitHub Actions」にしてください。
+
+公開 URL のため起動時にパスワードを求めます。これは画面を開けなくするだけの簡易的なもので、
+配信されるファイル(IPA が公開している過去問の画像)そのものは URL を知っていれば取得できます。
 
 ## 設定(アプリの「設定」タブ)
 
 - **Claude API キー**: この端末のブラウザ内にだけ保存されます。
-- **Google Drive 同期**: Google Cloud Console で「OAuth クライアント ID(ウェブ アプリケーション)」を作成し、
-  「承認済みの JavaScript 生成元」にアプリの URL を登録、Google Drive API を有効化して、クライアント ID を入力します。
-  記録は Drive のアプリ専用領域(appDataFolder)に保存されます。
+- **GitHub 同期**: GitHub の Settings → Developer settings → Fine-grained tokens でトークンを作り、
+  Repository access をこのリポジトリだけに、Permissions の Contents を「Read and write」にして、アプリに入力します。
+  学習記録は `ap-study-data` ブランチの `state.json` に保存されます。
+  リポジトリが公開の場合、学習記録(正誤、科目B の解答、AI 解説)も公開されます。API キーとトークンは含まれません。
 
 ## 出典
 

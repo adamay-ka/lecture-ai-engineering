@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, explain, grade, type GradeResult } from "./ai";
-import { syncDrive } from "./drive";
+import { isUnlocked, unlock } from "./gate";
+import { SYNC_BRANCH, syncGitHub } from "./github";
 import {
   CATS,
   KANA,
@@ -42,6 +43,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("home");
   const [run, setRun] = useState<Run | null>(null);
   const [syncMsg, setSyncMsg] = useState("");
+  const [unlocked, setUnlocked] = useState(isUnlocked);
 
   const setState = (f: (s: State) => State) =>
     setStateRaw((s) => {
@@ -59,11 +61,14 @@ export default function App() {
     fetch("data/pm.json").then((r) => r.json()).then(setPms).catch(() => setPms([]));
   }, []);
 
+  const canSync = !!(local.ghToken && local.ghRepo);
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const sync = async () => {
-    if (!local.driveClientId) return;
+    if (!canSync) return;
     setSyncMsg("同期中…");
     try {
-      const merged = await syncDrive(local.driveClientId, state);
+      const merged = await syncGitHub(local.ghToken, local.ghRepo, stateRef.current);
       setState((cur) => merge(cur, merged));
       setLocal({ ...local, lastSync: Date.now() });
       setSyncMsg("同期しました");
@@ -71,7 +76,13 @@ export default function App() {
       setSyncMsg(e instanceof Error ? e.message : String(e));
     }
   };
+  // 起動時と、演習を終えてホームに戻ったときに自動で同期する
+  useEffect(() => {
+    if (unlocked && !run) void sync();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlocked, run === null]);
 
+  if (!unlocked) return <Gate onOk={() => setUnlocked(true)} />;
   if (run?.kind === "drill" || run?.kind === "mock") {
     return (
       <Drill
@@ -90,7 +101,7 @@ export default function App() {
   return (
     <div className="app">
       <main>
-        {tab === "home" && <Home state={state} qs={qs} pms={pms} setRun={setRun} sync={local.driveClientId ? sync : undefined} syncMsg={syncMsg} />}
+        {tab === "home" && <Home state={state} qs={qs} pms={pms} setRun={setRun} sync={canSync ? sync : undefined} syncMsg={syncMsg} />}
         {tab === "a" && <TabA state={state} qs={qs} setRun={setRun} />}
         {tab === "b" && <TabB state={state} pms={pms} setRun={setRun} />}
         {tab === "stats" && <Stats state={state} qs={qs} pms={pms} />}
@@ -196,7 +207,7 @@ function Home(p: {
 
       {p.sync && (
         <section className="card">
-          <button onClick={p.sync}>Google Drive と同期</button>
+          <button onClick={p.sync}>GitHub と同期</button>
           {p.syncMsg && <p className="sub">{p.syncMsg}</p>}
         </section>
       )}
@@ -808,19 +819,28 @@ function Settings(p: {
       <section className="card">
         <h2>Claude API キー(AI解説・AI採点)</h2>
         <input type="password" autoComplete="off" placeholder="sk-ant-…" value={p.local.apiKey} onChange={(e) => p.setLocal({ ...p.local, apiKey: e.target.value.trim() })} />
-        <p className="sub">この端末のブラウザ内にだけ保存され、Anthropic の API にのみ送信されます。Drive 同期やエクスポートには含まれません。</p>
+        <p className="sub">この端末のブラウザ内にだけ保存され、Anthropic の API にのみ送信されます。GitHub 同期やエクスポートには含まれません。</p>
       </section>
 
       <section className="card">
-        <h2>Google Drive 同期</h2>
-        <input placeholder="OAuth クライアント ID(….apps.googleusercontent.com)" value={p.local.driveClientId} onChange={(e) => p.setLocal({ ...p.local, driveClientId: e.target.value.trim() })} />
-        <button disabled={!p.local.driveClientId} onClick={p.sync}>
+        <h2>GitHub 同期(スマホと PC で記録を共有)</h2>
+        <label>
+          リポジトリ
+          <input placeholder="owner/repo" value={p.local.ghRepo} onChange={(e) => p.setLocal({ ...p.local, ghRepo: e.target.value.trim() })} />
+        </label>
+        <label>
+          アクセストークン
+          <input type="password" autoComplete="off" placeholder="github_pat_…" value={p.local.ghToken} onChange={(e) => p.setLocal({ ...p.local, ghToken: e.target.value.trim() })} />
+        </label>
+        <button disabled={!p.local.ghToken || !p.local.ghRepo} onClick={p.sync}>
           今すぐ同期
         </button>
         <p className="sub">
           {p.syncMsg || (p.local.lastSync ? `最終同期: ${new Date(p.local.lastSync).toLocaleString("ja-JP")}` : "未同期")}
         </p>
-        <p className="sub">Drive のアプリ専用領域に学習記録を保存し、スマホと PC で共有します。設定手順は README を参照してください。</p>
+        <p className="sub">
+          学習記録を {SYNC_BRANCH} ブランチの state.json に保存します。起動時と演習の終了時に自動で同期します。トークンはこの端末内にだけ保存されます。作り方は README を参照してください。
+        </p>
       </section>
 
       <section className="card">
@@ -839,5 +859,37 @@ function Settings(p: {
       </section>
       <p className="sub">過去問の出典: 独立行政法人情報処理推進機構(IPA)応用情報技術者試験 各回の問題冊子・解答例・採点講評</p>
     </>
+  );
+}
+
+// ---------------- パスワード ----------------
+function Gate(p: { onOk: () => void }) {
+  const [pw, setPw] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    const ok = await unlock(pw);
+    setBusy(false);
+    if (ok) p.onOk();
+    else setMsg("パスワードが違います");
+  };
+  return (
+    <div className="app run">
+      <main>
+        <form className="card gate" onSubmit={submit}>
+          <h1>応用情報 合格アプリ</h1>
+          <label>
+            パスワード
+            <input type="password" autoFocus autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+          </label>
+          {msg && <p className="ng">{msg}</p>}
+          <button className="primary" disabled={busy || !pw}>
+            開く
+          </button>
+        </form>
+      </main>
+    </div>
   );
 }

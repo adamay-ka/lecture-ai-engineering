@@ -2,7 +2,7 @@
 """IPA 公開の応用情報技術者試験 過去問 PDF を、アプリ用データ(public/data)に変換する。
 
 使い方:
-    pip install pymupdf pillow
+    pip install pymupdf pillow numpy   # ほかに tesseract-ocr と日本語データ(jpn)が必要
     python tools/build_data.py --download      # PDF を tools/pdf/ に取得してから変換
     python tools/build_data.py                 # 取得済みの PDF だけを変換
 
@@ -10,14 +10,16 @@
 解答例・採点講評のテキストを出力する。出典は IPA(https://www.ipa.go.jp/shiken/mondai-kaiotu/)。
 """
 import argparse
-import io
 import json
 import re
+import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
-import fitz  # PyMuPDF
+import numpy as np
+import pymupdf as fitz
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,6 +43,8 @@ EXAMS = {
     "2019r01a": "gmcbt8000000dict-att",
     "2019h31h": "gmcbt8000000ddiw-att",
 }
+PM_EXAMS = 8
+DEBUG = False
 KINDS = ["am_qs", "am_ans", "pm_qs", "pm_ans", "pm_cmnt"]
 
 PM_FIELDS = {
@@ -80,32 +84,51 @@ def download() -> None:
                 dest.write_bytes(r.read())
 
 
-def save_webp(page: fitz.Page, clip: fitz.Rect, dest: Path, zoom: float, quality: int) -> None:
-    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, colorspace=fitz.csGRAY)
-    img = Image.open(io.BytesIO(pix.tobytes("png")))
+def page_image(page: fitz.Page) -> Image.Image:
+    """問題冊子はスキャン画像なので、埋め込み画像の解像度でグレースケール化して取り出す"""
+    imgs = page.get_images()
+    zoom = imgs[0][2] / page.rect.width if imgs else 2.78
+    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csGRAY)
+    return Image.frombytes("L", (pix.width, pix.height), pix.samples)
+
+
+def save_webp(img: Image.Image, dest: Path, width: int, quality: int) -> None:
+    if img.width > width:
+        img = img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
     dest.parent.mkdir(parents=True, exist_ok=True)
     img.save(dest, "WEBP", quality=quality, method=6)
 
 
-def question_starts(page: fitz.Page) -> list[tuple[int, float]]:
-    """ページ内で行頭が「問N」の行を探し、(問番号, 上端 y) を返す"""
-    out = []
-    left = min((b[0] for b in page.get_text("blocks") if b[6] == 0), default=0)
-    for block in page.get_text("dict")["blocks"]:
-        for line in block.get("lines", []):
-            text = "".join(s["text"] for s in line["spans"]).strip()
-            m = re.match(r"^問\s*(\d{1,2})(?!\d)", text)
-            if m and line["bbox"][0] < left + 25:
-                out.append((int(m.group(1)), line["bbox"][1]))
-    return sorted(out, key=lambda t: t[1])
+def ocr(img: Image.Image, psm: int) -> str:
+    with tempfile.NamedTemporaryFile(suffix=".png") as f:
+        img.save(f.name)
+        r = subprocess.run(["tesseract", f.name, "-", "-l", "jpn", "--psm", str(psm)], capture_output=True, text=True)
+    return r.stdout.replace(" ", "")
 
 
-def content_bottom(page: fitz.Page) -> float:
-    """ページ番号などのフッターを除いた本文の下端"""
-    limit = page.rect.height * 0.93
-    ys = [b[3] for b in page.get_text("blocks") if b[3] < limit]
-    ys += [d["rect"].y1 for d in page.get_drawings() if d["rect"].y1 < limit]
-    return max(ys, default=limit)
+def left_edge(ink: np.ndarray) -> int | None:
+    """本文の左端(ゴミを無視して、縦にある程度インクがある最初の列)"""
+    cols = np.flatnonzero(ink.sum(axis=0) >= 12)
+    return int(cols[0]) if len(cols) else None
+
+
+def content_bottom(ink: np.ndarray) -> int:
+    """ページ番号(フッター)を除いた本文の下端"""
+    rows = np.flatnonzero(ink[: int(ink.shape[0] * 0.915)].sum(axis=1) >= 2)
+    return int(rows[-1]) if len(rows) else 0
+
+
+def trim(img: Image.Image, ink: np.ndarray, top: int, bottom: int, left: int) -> Image.Image:
+    part = ink[top:bottom]
+    rows = np.flatnonzero(part.sum(axis=1) >= 2)
+    cols = np.flatnonzero(part.sum(axis=0) >= 2)
+    if not len(rows):
+        return img.crop((0, top, img.width, bottom))
+    pad = 14
+    return img.crop((
+        max(0, left - pad), top + max(0, int(rows[0]) - pad),
+        min(img.width, int(cols[-1]) + pad), top + min(bottom - top, int(rows[-1]) + pad),
+    ))
 
 
 def parse_am_answers(pdf: Path) -> dict[int, int]:
@@ -117,34 +140,56 @@ def parse_am_answers(pdf: Path) -> dict[int, int]:
 
 
 def build_am(exam: str) -> list[dict]:
+    """午前は「問N」だけが左余白にはみ出す組版なので、左端の帯にインクがある行を問題の開始とみなす"""
     qs_pdf, ans_pdf = PDF_DIR / f"{exam}_ap_am_qs.pdf", PDF_DIR / f"{exam}_ap_am_ans.pdf"
     if not (qs_pdf.exists() and ans_pdf.exists()):
         return []
     answers = parse_am_answers(ans_pdf)
-    doc = fitz.open(qs_pdf)
-    out, expect = [], 1
-    for page in doc:
-        # 連番になっているものだけを問題の開始とみなす(本文中の「問3 の…」などを除外)
+    pages = []
+    for page in fitz.open(qs_pdf):
+        img = page_image(page)
+        ink = np.asarray(img) < 140
+        pages.append((img, ink, left_edge(ink)))
+    lefts = sorted(l for _, _, l in pages[2:] if l is not None)
+    left = lefts[len(lefts) // 10]  # 問題ページの「問」の左端
+
+    out, no = [], 0
+    for img, ink, _ in pages:
+        scale = img.width / 1432
+        band = ink[:, max(0, left - int(8 * scale)): left + int(34 * scale)].sum(axis=1) >= 2
+        rows = np.flatnonzero(band)
+        runs, start, prev = [], None, None
+        for r in rows:
+            if start is None:
+                start = prev = r
+            elif r - prev > 6:
+                runs.append((start, prev))
+                start = r
+            prev = r
+        if start is not None:
+            runs.append((start, prev))
         starts = []
-        for no, y in question_starts(page):
-            if no == expect:
-                starts.append((no, y))
-                expect += 1
-        bottom = content_bottom(page)
-        for i, (no, y) in enumerate(starts):
-            y1 = starts[i + 1][1] - 6 if i + 1 < len(starts) else bottom + 6
-            clip = fitz.Rect(page.rect.x0 + 30, y - 6, page.rect.x1 - 30, y1)
-            rel = f"am/{exam}/{no}.webp"
-            save_webp(page, clip, OUT / rel, zoom=2.0, quality=60)
-            if no not in answers:
-                print(f"  警告: {exam} 問{no} の正解が見つかりません", file=sys.stderr)
+        for top, bot in runs:
+            if not (16 * scale <= bot - top <= 50 * scale):
                 continue
-            out.append({
-                "id": f"{exam}-{no}", "exam": exam, "examLabel": exam_label(exam), "no": no,
-                "cat": am_cat(no), "img": f"data/{rel}", "answer": answers[no],
-            })
-    if len(out) != 80:
-        print(f"  警告: {exam} 科目A は {len(out)} 問しか取り出せませんでした", file=sys.stderr)
+            label = ocr(img.crop((max(0, left - 12), top - 10, left + int(120 * scale), bot + 10)).resize((int(132 * scale) * 2, (bot - top + 20) * 2)), 7)
+            if DEBUG:
+                print("   ", len(starts), top, bot, repr(label), file=sys.stderr)
+            if re.match(r"[問間門開]\s*[\dIlO]", label):
+                starts.append(int(top))
+        bottom = content_bottom(ink)
+        for i, top in enumerate(starts):
+            no += 1
+            end = starts[i + 1] - 4 if i + 1 < len(starts) else bottom + 4
+            rel = f"am/{exam}/{no}.webp"
+            save_webp(trim(img, ink, max(0, top - 4), end, left), OUT / rel, 1000, 50)
+            if no in answers:
+                out.append({
+                    "id": f"{exam}-{no}", "exam": exam, "examLabel": exam_label(exam), "no": no,
+                    "cat": am_cat(min(no, 80)), "img": f"data/{rel}", "answer": answers[no],
+                })
+    if no != 80 or len(out) != 80:
+        print(f"  警告: {exam} 科目A は {no} 問を検出(正解と対応 {len(out)} 問)", file=sys.stderr)
     return out
 
 
@@ -163,30 +208,33 @@ def split_by_question(pdf: Path) -> dict[int, str]:
 
 
 def build_pm(exam: str) -> list[dict]:
+    """午後は各問が新しいページから始まる。ページ上部を OCR して「問N …設問に答えよ」を探す"""
     qs_pdf = PDF_DIR / f"{exam}_ap_pm_qs.pdf"
     if not qs_pdf.exists():
         return []
     doc = fitz.open(qs_pdf)
+    imgs = [page_image(p) for p in doc]
     first_page, expect = {}, 1
-    for idx, page in enumerate(doc):
-        head = page.get_text()[:400]
-        m = re.search(r"問\s*(\d{1,2})\s", head)
-        if m and int(m.group(1)) == expect and "設問" in head + page.get_text():
+    for idx, img in enumerate(imgs):
+        head = ocr(img.crop((0, 0, img.width, int(img.height * 0.2))), 6)
+        # 「問10」の 0 を読み落とすことがあるので、番号は OCR に頼らず出現順に振る
+        if re.match(r"[問間]\d{0,2}\D", head) and re.search(r"読ん|設問に答え", head[:160]):
             first_page[expect] = idx
             expect += 1
     answers = split_by_question(PDF_DIR / f"{exam}_ap_pm_ans.pdf")
     comments = split_by_question(PDF_DIR / f"{exam}_ap_pm_cmnt.pdf")
     out = []
     for no, start in first_page.items():
-        end = first_page.get(no + 1, len(doc))
+        end = first_page.get(no + 1, len(imgs))
         pages = []
-        for k, idx in enumerate(range(start, end)):
-            page = doc[idx]
-            if not page.get_text().strip():
+        for idx in range(start, end):
+            img = imgs[idx]
+            ink = np.asarray(img) < 140
+            bottom = content_bottom(ink)
+            if ink[:bottom].sum() < 2000:
                 continue  # 白紙ページ
-            rel = f"pm/{exam}/{no}-{k + 1}.webp"
-            clip = fitz.Rect(page.rect.x0 + 30, page.rect.y0 + 30, page.rect.x1 - 30, content_bottom(page) + 6)
-            save_webp(page, clip, OUT / rel, zoom=1.8, quality=55)
+            rel = f"pm/{exam}/{no}-{len(pages) + 1}.webp"
+            save_webp(trim(img, ink, 0, bottom + 4, left_edge(ink) or 0), OUT / rel, 1000, 45)
             pages.append(f"data/{rel}")
         if no not in answers:
             print(f"  警告: {exam} 科目B 問{no} の解答例が見つかりません", file=sys.stderr)
@@ -206,16 +254,18 @@ def build_pm(exam: str) -> list[dict]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--download", action="store_true", help="IPA から PDF を取得する")
+    ap.add_argument("--only", nargs="*", help="指定した試験回だけ変換する(確認用)")
     ap.add_argument("--keep-sample", action="store_true", help="サンプル問題を残す")
     args = ap.parse_args()
     if args.download:
         download()
 
     am, pm = [], []
-    for exam in EXAMS:
-        print("変換:", exam)
+    for i, exam in enumerate(e for e in EXAMS if not args.only or e in args.only):
+        print("変換:", exam, flush=True)
         am += build_am(exam)
-        pm += build_pm(exam)
+        if i < PM_EXAMS or args.only:  # 科目B は容量を抑えるため新しい回だけ
+            pm += build_pm(exam)
     if not am and not pm:
         sys.exit("PDF がありません。--download を付けて実行してください。")
 

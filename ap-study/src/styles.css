@@ -79,3 +79,4 @@ input[type="range"] { padding: 0; }
 .days > div > div { width: 100%; background: var(--pri); border-radius: 3px 3px 0 0; min-height: 1px; }
 .days small { font-size: 10px; color: var(--sub); }
 .self { margin-top: 12px; }
+.gate { margin-top: 20vh; }

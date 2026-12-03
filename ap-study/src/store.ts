@@ -81,7 +81,8 @@ export interface State {
 // 端末ごとに持つ設定(同期しない)
 export interface LocalConf {
   apiKey: string;
-  driveClientId: string;
+  ghToken: string;
+  ghRepo: string;
   lastSync: number;
 }
 
@@ -111,11 +112,13 @@ export function loadState(): State {
 }
 export const saveState = (s: State) => localStorage.setItem(KEY, JSON.stringify(s));
 
+const LOCAL_DEFAULT: LocalConf = { apiKey: "", ghToken: "", ghRepo: "adamay-ka/lecture-ai-engineering", lastSync: 0 };
+
 export function loadLocal(): LocalConf {
   try {
-    return { apiKey: "", driveClientId: "", lastSync: 0, ...JSON.parse(localStorage.getItem(LKEY) || "{}") };
+    return { ...LOCAL_DEFAULT, ...JSON.parse(localStorage.getItem(LKEY) || "{}") };
   } catch {
-    return { apiKey: "", driveClientId: "", lastSync: 0 };
+    return LOCAL_DEFAULT;
   }
 }
 export const saveLocal = (c: LocalConf) => localStorage.setItem(LKEY, JSON.stringify(c));
