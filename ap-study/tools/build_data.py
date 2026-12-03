@@ -142,7 +142,17 @@ def trim(img: Image.Image, ink: np.ndarray, top: int, bottom: int, left: int) ->
     ))
 
 
+# 令和4年度春期の解答例 PDF だけ文字情報がないため、画像を目で読んで転記した正解
+AM_ANSWERS_MANUAL = {
+    "2022r04h": "アアウアアエエエイエイウアアエウイウイエ" "ウウウウアウアウアアイウイアエエウエアイ"
+                "エウイウウエイアエアエアウアウエイアイア" "アエイウアアウウエエウウアウイエエアウエ",
+}
+
+
 def parse_am_answers(pdf: Path) -> dict[int, int]:
+    manual = AM_ANSWERS_MANUAL.get(pdf.name[:8])
+    if manual:
+        return {i + 1: KANA.index(c) for i, c in enumerate(manual)}
     text = "\n".join(p.get_text() for p in fitz.open(pdf))
     ans = {}
     for m in re.finditer(r"問\s*(\d{1,2})\s+([アイウエ])", text):
@@ -190,14 +200,25 @@ def build_am(exam: str) -> list[dict]:
             label = ocr(img.crop((max(0, left - 12), top - 10, left + int(120 * scale), bot + 10)).resize((int(132 * scale) * 2, (bot - top + 20) * 2)), 7)
             if DEBUG:
                 print("   ", len(starts), top, bot, repr(label), file=sys.stderr)
-            if re.match(r"[問間門開]\s*[\dIlO]", label):
+            # 左余白にはみ出す行は「問N」か、表紙・注意事項の見出しと箇条書きだけ。OCR は「問」を
+            # 別の字に読むことがあるので、表紙側の行(数字始まり・既知の見出し)を除外する形で判定する
+            if re.match(r"[^\x00-\x7f]", label) and not re.match(r"注意|各問|試験|なお", label):
                 starts.append(int(top))
         bottom = content_bottom(ink)
-        for i, top in enumerate(starts):
+        # スキャンがわずかに傾いていて行の右側が上下にずれるため、「問」の少し上にある
+        # 完全な空白行を問題どうしの境界にする
+        blank = ink.sum(axis=1) == 0
+        cuts = []
+        for top in starts:
+            r = top
+            while r > max(0, top - 60) and not blank[r]:
+                r -= 1
+            cuts.append(r if blank[r] else max(0, top - 4))
+        for i, top in enumerate(cuts):
             no += 1
-            end = starts[i + 1] - 4 if i + 1 < len(starts) else bottom + 4
+            end = cuts[i + 1] if i + 1 < len(cuts) else bottom + 4
             rel = f"am/{exam}/{no}.webp"
-            save_webp(trim(img, ink, max(0, top - 4), end, left), OUT / rel, 1000, 50)
+            save_webp(trim(img, ink, top, end, left), OUT / rel, 1000, 50)
             if no in answers:
                 out.append({
                     "id": f"{exam}-{no}", "exam": exam, "examLabel": exam_label(exam), "no": no,
@@ -276,13 +297,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--download", action="store_true", help="IPA から PDF を取得する")
     ap.add_argument("--only", nargs="*", help="指定した試験回だけ変換する(確認用)")
+    ap.add_argument("--skip-pm", action="store_true", help="科目B を作り直さず既存の pm.json を残す")
     ap.add_argument("--keep-sample", action="store_true", help="サンプル問題を残す")
     args = ap.parse_args()
     if args.download:
         download()
 
     exams = [e for e in EXAMS if not args.only or e in args.only]
-    jobs = [(e, i < PM_EXAMS or bool(args.only)) for i, e in enumerate(exams)]  # 科目B は容量を抑えるため新しい回だけ
+    jobs = [(e, not args.skip_pm and (i < PM_EXAMS or bool(args.only))) for i, e in enumerate(exams)]  # 科目B は容量を抑えるため新しい回だけ
     am, pm = [], []
     with Pool(min(4, len(jobs))) as pool:
         for a, b in pool.starmap(build_exam, jobs):
@@ -293,6 +315,8 @@ def main() -> None:
 
     for name, items in (("questions.json", am), ("pm.json", pm)):
         path = OUT / name
+        if name == "pm.json" and args.skip_pm:
+            continue
         if args.keep_sample and path.exists():
             items = [x for x in json.loads(path.read_text()) if x["exam"] == "sample"] + items
         path.write_text(json.dumps(items, ensure_ascii=False))
