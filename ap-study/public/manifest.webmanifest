@@ -1,0 +1,9 @@
+{
+  "name": "応用情報 合格アプリ",
+  "short_name": "AP合格",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1d4ed8",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
