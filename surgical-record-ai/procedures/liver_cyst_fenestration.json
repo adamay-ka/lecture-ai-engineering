@@ -1,0 +1,277 @@
+{
+ "id": "liver_cyst_fenestration",
+ "name": "腹腔鏡下肝嚢胞開窓術",
+ "version": "0.1",
+ "note": "初期案です。施設の手順に合わせて外科医が確認・修正してください。",
+ "phases": [
+  {
+   "id": "preparation",
+   "name": "ポート挿入・腹腔内観察",
+   "description": "トロッカー挿入、腹腔内と肝表面の観察、癒着があれば剥離。",
+   "instruments": [
+    "trocar",
+    "grasper"
+   ],
+   "fraction": 0.1
+  },
+  {
+   "id": "cyst_identification",
+   "name": "嚢胞の同定・範囲確認",
+   "description": "嚢胞の位置と範囲、周囲の脈管との関係を確認する。術中超音波を使うことがある。",
+   "instruments": [
+    "grasper",
+    "us_probe"
+   ],
+   "fraction": 0.1
+  },
+  {
+   "id": "puncture_aspiration",
+   "name": "嚢胞の穿刺・内容液の吸引",
+   "description": "嚢胞を穿刺または小切開し、内容液を吸引して性状を確認する。",
+   "instruments": [
+    "puncture_needle",
+    "suction",
+    "hook"
+   ],
+   "fraction": 0.12
+  },
+  {
+   "id": "deroofing",
+   "name": "嚢胞壁の切除(開窓)",
+   "description": "嚢胞壁の天蓋部を肝実質との境界近くで切除する。",
+   "instruments": [
+    "grasper",
+    "energy_device",
+    "hook",
+    "stapler"
+   ],
+   "fraction": 0.33
+  },
+  {
+   "id": "cavity_inspection",
+   "name": "嚢胞内腔の観察・残存壁の処理",
+   "description": "内腔を観察して胆汁漏や出血がないか確認し、必要に応じて残存壁を焼灼する。",
+   "instruments": [
+    "suction",
+    "bipolar",
+    "hook"
+   ],
+   "fraction": 0.12
+  },
+  {
+   "id": "hemostasis_irrigation",
+   "name": "止血・洗浄",
+   "description": "切除縁の止血、腹腔内洗浄と吸引。",
+   "instruments": [
+    "suction",
+    "bipolar",
+    "gauze"
+   ],
+   "fraction": 0.1
+  },
+  {
+   "id": "omentoplasty",
+   "name": "大網充填",
+   "description": "行う場合のみ。大網を嚢胞腔に充填し固定する。",
+   "instruments": [
+    "grasper",
+    "needle_driver"
+   ],
+   "fraction": 0.03
+  },
+  {
+   "id": "specimen_retrieval",
+   "name": "標本の回収",
+   "description": "切除した嚢胞壁を回収バッグで体外へ取り出す。",
+   "instruments": [
+    "grasper",
+    "specimen_bag"
+   ],
+   "fraction": 0.05
+  },
+  {
+   "id": "closure",
+   "name": "ドレーン留置・閉創",
+   "description": "必要に応じてドレーンを留置し、ポートを抜去して閉創する。",
+   "instruments": [
+    "drain_tube",
+    "grasper"
+   ],
+   "fraction": 0.05
+  }
+ ],
+ "instruments": [
+  {
+   "id": "grasper",
+   "name": "把持鉗子"
+  },
+  {
+   "id": "dissector",
+   "name": "剥離鉗子"
+  },
+  {
+   "id": "hook",
+   "name": "フック型電気メス"
+  },
+  {
+   "id": "scissors",
+   "name": "剪刀"
+  },
+  {
+   "id": "bipolar",
+   "name": "バイポーラ"
+  },
+  {
+   "id": "energy_device",
+   "name": "超音波凝固切開装置・シーリングデバイス"
+  },
+  {
+   "id": "suction",
+   "name": "吸引・洗浄管"
+  },
+  {
+   "id": "specimen_bag",
+   "name": "回収バッグ"
+  },
+  {
+   "id": "gauze",
+   "name": "ガーゼ"
+  },
+  {
+   "id": "needle_driver",
+   "name": "持針器"
+  },
+  {
+   "id": "drain_tube",
+   "name": "ドレーン"
+  },
+  {
+   "id": "trocar",
+   "name": "トロッカー"
+  },
+  {
+   "id": "puncture_needle",
+   "name": "穿刺針"
+  },
+  {
+   "id": "us_probe",
+   "name": "術中超音波プローブ"
+  },
+  {
+   "id": "stapler",
+   "name": "自動縫合器"
+  },
+  {
+   "id": "clipper",
+   "name": "クリップアプライヤー"
+  }
+ ],
+ "events": [
+  {
+   "id": "bleeding",
+   "name": "出血"
+  },
+  {
+   "id": "irrigation",
+   "name": "洗浄"
+  },
+  {
+   "id": "smoke",
+   "name": "煙による視野不良"
+  },
+  {
+   "id": "lens_dirty",
+   "name": "レンズ汚染・曇り"
+  },
+  {
+   "id": "camera_out",
+   "name": "カメラの体外への移動"
+  },
+  {
+   "id": "adhesion",
+   "name": "癒着"
+  },
+  {
+   "id": "fluid_aspiration",
+   "name": "嚢胞液の吸引"
+  },
+  {
+   "id": "bile_stained_fluid",
+   "name": "胆汁の混入が疑われる内容液"
+  },
+  {
+   "id": "bile_leak",
+   "name": "胆汁漏"
+  },
+  {
+   "id": "ious",
+   "name": "術中超音波の使用"
+  },
+  {
+   "id": "clip_applied",
+   "name": "クリップ施行"
+  }
+ ],
+ "manual_fields": [
+  {
+   "id": "op_date",
+   "label": "手術日",
+   "type": "text"
+  },
+  {
+   "id": "preop_dx",
+   "label": "術前診断",
+   "type": "text"
+  },
+  {
+   "id": "postop_dx",
+   "label": "術後診断",
+   "type": "text"
+  },
+  {
+   "id": "surgeons",
+   "label": "術者・助手",
+   "type": "text"
+  },
+  {
+   "id": "anesthesia",
+   "label": "麻酔",
+   "type": "text"
+  },
+  {
+   "id": "op_time",
+   "label": "手術時間(公式記録)",
+   "type": "text"
+  },
+  {
+   "id": "blood_loss",
+   "label": "出血量",
+   "type": "text"
+  },
+  {
+   "id": "ports",
+   "label": "ポート配置",
+   "type": "textarea"
+  },
+  {
+   "id": "specimen",
+   "label": "摘出標本",
+   "type": "text"
+  },
+  {
+   "id": "drain",
+   "label": "ドレーン",
+   "type": "text"
+  },
+  {
+   "id": "complications",
+   "label": "術中合併症",
+   "type": "text"
+  },
+  {
+   "id": "notes",
+   "label": "特記事項",
+   "type": "textarea"
+  }
+ ]
+}

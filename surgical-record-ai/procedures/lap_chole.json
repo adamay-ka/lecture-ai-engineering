@@ -1,0 +1,259 @@
+{
+ "id": "lap_chole",
+ "name": "腹腔鏡下胆嚢摘出術",
+ "version": "0.1",
+ "note": "初期案です。施設の手順に合わせて外科医が確認・修正してください。",
+ "phases": [
+  {
+   "id": "preparation",
+   "name": "ポート挿入・腹腔内観察",
+   "description": "トロッカー挿入、腹腔内の観察、胆嚢の把持と視野展開、癒着があれば剥離。",
+   "instruments": [
+    "trocar",
+    "grasper"
+   ],
+   "fraction": 0.08
+  },
+  {
+   "id": "calot_dissection",
+   "name": "Calot三角の剥離",
+   "description": "胆嚢頸部の漿膜切開、胆嚢管と胆嚢動脈の露出。Critical View of Safety の確認を含む。",
+   "instruments": [
+    "grasper",
+    "dissector",
+    "hook"
+   ],
+   "fraction": 0.35
+  },
+  {
+   "id": "clipping_cutting",
+   "name": "胆嚢管・胆嚢動脈のクリッピングと切離",
+   "description": "クリップをかけ、剪刀で胆嚢管・胆嚢動脈を切離する。",
+   "instruments": [
+    "grasper",
+    "clipper",
+    "scissors"
+   ],
+   "fraction": 0.08
+  },
+  {
+   "id": "gb_dissection",
+   "name": "胆嚢床からの剥離",
+   "description": "胆嚢を肝床から電気メス等で剥離する。",
+   "instruments": [
+    "grasper",
+    "hook",
+    "energy_device"
+   ],
+   "fraction": 0.25
+  },
+  {
+   "id": "gb_packaging",
+   "name": "胆嚢の回収バッグ収納",
+   "description": "遊離した胆嚢を回収バッグに収納する。",
+   "instruments": [
+    "grasper",
+    "specimen_bag"
+   ],
+   "fraction": 0.05
+  },
+  {
+   "id": "cleaning_coagulation",
+   "name": "洗浄・止血確認",
+   "description": "肝床の止血、腹腔内洗浄と吸引、クリップの確認。",
+   "instruments": [
+    "suction",
+    "bipolar",
+    "hook",
+    "gauze"
+   ],
+   "fraction": 0.1
+  },
+  {
+   "id": "gb_retrieval",
+   "name": "胆嚢の体外への摘出",
+   "description": "回収バッグをポート創から体外へ取り出す。",
+   "instruments": [
+    "grasper",
+    "specimen_bag"
+   ],
+   "fraction": 0.05
+  },
+  {
+   "id": "closure",
+   "name": "ドレーン留置・閉創",
+   "description": "必要に応じてドレーンを留置し、ポートを抜去して閉創する。",
+   "instruments": [
+    "drain_tube",
+    "grasper"
+   ],
+   "fraction": 0.04
+  }
+ ],
+ "instruments": [
+  {
+   "id": "grasper",
+   "name": "把持鉗子"
+  },
+  {
+   "id": "dissector",
+   "name": "剥離鉗子"
+  },
+  {
+   "id": "hook",
+   "name": "フック型電気メス"
+  },
+  {
+   "id": "scissors",
+   "name": "剪刀"
+  },
+  {
+   "id": "bipolar",
+   "name": "バイポーラ"
+  },
+  {
+   "id": "energy_device",
+   "name": "超音波凝固切開装置・シーリングデバイス"
+  },
+  {
+   "id": "suction",
+   "name": "吸引・洗浄管"
+  },
+  {
+   "id": "specimen_bag",
+   "name": "回収バッグ"
+  },
+  {
+   "id": "gauze",
+   "name": "ガーゼ"
+  },
+  {
+   "id": "needle_driver",
+   "name": "持針器"
+  },
+  {
+   "id": "drain_tube",
+   "name": "ドレーン"
+  },
+  {
+   "id": "trocar",
+   "name": "トロッカー"
+  },
+  {
+   "id": "clipper",
+   "name": "クリップアプライヤー"
+  },
+  {
+   "id": "cholangio_catheter",
+   "name": "胆道造影カテーテル"
+  }
+ ],
+ "events": [
+  {
+   "id": "bleeding",
+   "name": "出血"
+  },
+  {
+   "id": "irrigation",
+   "name": "洗浄"
+  },
+  {
+   "id": "smoke",
+   "name": "煙による視野不良"
+  },
+  {
+   "id": "lens_dirty",
+   "name": "レンズ汚染・曇り"
+  },
+  {
+   "id": "camera_out",
+   "name": "カメラの体外への移動"
+  },
+  {
+   "id": "adhesion",
+   "name": "癒着"
+  },
+  {
+   "id": "cvs_view",
+   "name": "Critical View of Safety 相当の視野"
+  },
+  {
+   "id": "clip_applied",
+   "name": "クリップ施行"
+  },
+  {
+   "id": "gb_perforation",
+   "name": "胆嚢壁の穿孔・胆汁漏出"
+  },
+  {
+   "id": "stone_spillage",
+   "name": "結石の落下"
+  },
+  {
+   "id": "cholangiography",
+   "name": "術中胆道造影"
+  }
+ ],
+ "manual_fields": [
+  {
+   "id": "op_date",
+   "label": "手術日",
+   "type": "text"
+  },
+  {
+   "id": "preop_dx",
+   "label": "術前診断",
+   "type": "text"
+  },
+  {
+   "id": "postop_dx",
+   "label": "術後診断",
+   "type": "text"
+  },
+  {
+   "id": "surgeons",
+   "label": "術者・助手",
+   "type": "text"
+  },
+  {
+   "id": "anesthesia",
+   "label": "麻酔",
+   "type": "text"
+  },
+  {
+   "id": "op_time",
+   "label": "手術時間(公式記録)",
+   "type": "text"
+  },
+  {
+   "id": "blood_loss",
+   "label": "出血量",
+   "type": "text"
+  },
+  {
+   "id": "ports",
+   "label": "ポート配置",
+   "type": "textarea"
+  },
+  {
+   "id": "specimen",
+   "label": "摘出標本",
+   "type": "text"
+  },
+  {
+   "id": "drain",
+   "label": "ドレーン",
+   "type": "text"
+  },
+  {
+   "id": "complications",
+   "label": "術中合併症",
+   "type": "text"
+  },
+  {
+   "id": "notes",
+   "label": "特記事項",
+   "type": "textarea"
+  }
+ ]
+}
