@@ -112,7 +112,7 @@ export function loadState(): State {
 }
 export const saveState = (s: State) => localStorage.setItem(KEY, JSON.stringify(s));
 
-const LOCAL_DEFAULT: LocalConf = { apiKey: "", ghToken: "", ghRepo: "adamay-ka/lecture-ai-engineering", lastSync: 0 };
+const LOCAL_DEFAULT: LocalConf = { apiKey: "", ghToken: "", ghRepo: "adamay-ka/ap-study", lastSync: 0 };
 
 export function loadLocal(): LocalConf {
   try {

@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "ap-study-data": false
+    }
+  }
+}

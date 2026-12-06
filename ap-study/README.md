@@ -39,10 +39,11 @@ python tools/build_data.py --download
 
 問題冊子はスキャン画像のため、問題は画像として切り出しています。科目A の分野は問番号からの目安です。
 
-## 公開(GitHub Pages)
+## 公開(Vercel)
 
-`.github/workflows/ap-study-pages.yml` が、push のたびにビルドして GitHub Pages に公開します。
-リポジトリの Settings → Pages → Source を「GitHub Actions」にしてください。
+非公開リポジトリのまま無料で公開するため、Vercel を使います(GitHub Pages は無料プランだと公開リポジトリのみ)。
+https://vercel.com/new でこのリポジトリを読み込むと、Vite を自動で判別してビルド・公開し、push のたびに更新されます。
+学習記録用の `ap-study-data` ブランチはデプロイしない設定です(`vercel.json`)。
 
 公開 URL のため起動時にパスワードを求めます。これは画面を開けなくするだけの簡易的なもので、
 配信されるファイル(IPA が公開している過去問の画像)そのものは URL を知っていれば取得できます。
@@ -51,9 +52,8 @@ python tools/build_data.py --download
 
 - **Claude API キー**: この端末のブラウザ内にだけ保存されます。
 - **GitHub 同期**: GitHub の Settings → Developer settings → Fine-grained tokens でトークンを作り、
-  Repository access をこのリポジトリだけに、Permissions の Contents を「Read and write」にして、アプリに入力します。
+  Repository access を「Only select repositories」でこのリポジトリ(ap-study)だけに、Permissions の Contents を「Read and write」にして、アプリに入力します。
   学習記録は `ap-study-data` ブランチの `state.json` に保存されます。
-  リポジトリが公開の場合、学習記録(正誤、科目B の解答、AI 解説)も公開されます。API キーとトークンは含まれません。
 
 ## 出典
 
