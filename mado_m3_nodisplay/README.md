@@ -24,8 +24,8 @@ STLはすべてそのままの向きでサポート無しで刷れます。
 | skin_split / MADO_S12_skin_rear_white | 外装リア（背面の丸み R8） | 白 | 割り面が下。丸み部分は積層 0.08 mm 推奨 |
 | skin_onepiece / MADO_S10_skin_onepiece_white | 外装 一体 | 白 | 前面が下 |
 | common / MADO_P02_chassis_black | シャーシ | 黒 | 平面が下 |
-| common / MADO_P03_honeycomb_left_black | ハニカム（透明窓の奥、見える） | 黒 | 平置き |
-| common / MADO_P04_honeycomb_right_black | ハニカム（黒印刷の奥、見えない。アクリルの受け） | 黒 | 平置き |
+| common / MADO_P03_honeycomb_left_black | 立体ハニカム 5 mm（透明窓の奥、見える。色は黒かシルバー/ライトグレー） | 黒 or シルバー | 平置き（裏面のくぼみは 20° テーパーでサポート不要想定） |
+| common / MADO_P04_honeycomb_right_black | 立体ハニカム 5 mm（黒印刷の奥、見えない。アクリルの受け） | 黒 | 平置き |
 | common / MADO_P05_back_cover_darkgrey | 裏ぶた | 濃い灰 | 外面が下 |
 | common / MADO_P06_neck_black | 首（10°） | 黒 | 底面が下 |
 | common / MADO_P07_foot_black | 円盤の足 | 黒 | 底面が下 |
@@ -56,8 +56,14 @@ STLはすべてそのままの向きでサポート無しで刷れます。
 
 ## 要確認
 
-- カメラのスタンドオフ 10.5 mm は仮の値（基板表面→レンズ先端を 14 mm と仮定）。`CAM_LENS_H` を実測値に。
+- カメラのスタンドオフ 7.5 mm は仮の値（基板表面→レンズ先端を 14 mm と仮定）。`CAM_LENS_H` を実測値に。
 - XIAO / Grove Vision AI V2 / カメラ取付穴（21 × 12.5 mm）は公称寸法。
 - アクリルは接着固定です。v1 のような前面のリップはありません（細縁と引き換え）。
 - 高さを縮めたので内部の上下の余裕は小さめです（内寸 43 mm。カメラ基板 24 mm、Grove 25 mm は収まる計算）。
 - 側面はまだ直線の筒です。曲面の作り込みは次の段階で外装だけ差し替える想定です。
+
+## 立体ハニカム（Mac Pro 風）
+
+- ハニカムは厚さ 5 mm。表から六角のくぼみ（深さ 4 mm・20° テーパー）、裏から同じくぼみを 1/√3 ピッチずらして彫り、重なった所だけが貫通します。1セルにつき開口3つ＋Y字の梁が見える2層構造です。
+- `HC_T` / `HC_POCKET` / `HC_TAPER` / `HEX_AF` で調整できます。
+- レンダリング: `render/v4_lattice_silver_*.png`（シルバー）、`render/v4_lattice_black_*.png`（黒）。黒は奥行きがほとんど見えません。

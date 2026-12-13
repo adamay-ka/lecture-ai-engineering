@@ -1,4 +1,4 @@
-import bpy, math, sys
+import bpy, math, sys, os
 from mathutils import Vector
 S='/tmp/claude-0/s/175544147194/scratchpad/rd/'
 VAR=sys.argv[-3]; OUT=sys.argv[-2]; SAMPLES=int(sys.argv[-1])
@@ -14,7 +14,7 @@ def mat(name, col, rough=0.5, metal=0.0, trans=0.0, alpha=1.0, ior=1.49):
 W_=mat('white',(0.86,0.85,0.82),0.55)
 M={**({'skin_onepiece':W_} if VAR=='onepiece' else {'skin_front':W_,'skin_rear':W_}),'neck':mat('blk',(0.008,0.008,0.009),0.45),'foot':mat('blk2',(0.008,0.008,0.009),0.45),
    'chassis':mat('frame',(0.012,0.012,0.012),0.7),'cover':mat('cover',(0.08,0.08,0.09),0.6),
-   'hc_black':mat('hcb',(0.012,0.012,0.012),0.6),'hc_grey':mat('hcg',(0.012,0.012,0.012),0.6),
+   'hc_black':(mat('hcs',(0.72,0.73,0.75),0.32,metal=0.85) if os.environ.get('HC')=='silver' else mat('hcb',(0.012,0.012,0.012),0.6)),'hc_grey':mat('hcg',(0.012,0.012,0.012),0.6),
    'acrylic':mat('acr',(1,1,1),0.02,trans=1.0),'blackprint':mat('bp',(0.004,0.004,0.004),0.15),
    'camboard':mat('cb',(0.01,0.08,0.03),0.5),'camlens':mat('cl',(0.006,0.006,0.006),0.25),'camglass':mat('cg',(0.02,0.02,0.05),0.02,metal=0.6)}
 for k,m in M.items():
@@ -51,7 +51,7 @@ def cam(name, loc, lens, f=2.8, target=(0,0,0.034)):
     o=bpy.data.objects.new(name,c); o.location=loc; sc.collection.objects.link(o)
     d=Vector(target)-Vector(loc); o.rotation_euler=d.to_track_quat('-Z','Y').to_euler(); c.dof.focus_distance=d.length-0.02
     return o
-cams={'front':cam('front',(0,0.37,0.065),70,f=11,target=(0,0,0.034)),'threequarter':cam('tq',(-0.24,0.30,0.12),70,f=8),'back':cam('bk',(0.25,-0.33,0.14),70,f=8),'close':cam('cl',(-0.09,0.21,0.085),90,f=8,target=(-0.008,0,0.036))}
+cams={'front':cam('front',(0,0.37,0.065),70,f=11,target=(0,0,0.034)),'threequarter':cam('tq',(-0.24,0.30,0.12),70,f=8),'back':cam('bk',(0.25,-0.33,0.14),70,f=8),'close':cam('cl',(-0.075,0.2,0.075),100,f=11,target=(-0.017,0,0.037))}
 sc.render.engine='CYCLES'; sc.cycles.samples=SAMPLES; sc.cycles.use_denoising=True; sc.cycles.device='CPU'
 sc.cycles.max_bounces=12; sc.cycles.transparent_max_bounces=16; sc.cycles.transmission_bounces=12
 sc.render.resolution_x=1280; sc.render.resolution_y=960; sc.render.image_settings.file_format='PNG'
@@ -59,4 +59,4 @@ try: sc.view_settings.view_transform='AgX'
 except Exception: pass
 for k in OUT.split(','):
     if k=='back': bpy.data.objects['wall'] if False else None
-    sc.camera=cams[k]; sc.render.filepath=S+'r_'+VAR+'_'+k+'.png'; bpy.ops.render.render(write_still=True)
+    sc.camera=cams[k]; sc.render.filepath=S+'r_'+os.environ.get('HC','black')+'_'+k+'.png'; bpy.ops.render.render(write_still=True)
