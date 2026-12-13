@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128.0mm" height="62.0mm" viewBox="-64.0 -31.0 128.0 62.0">
-<!-- MADO M3 no-display : front view, 1:1 mm. Print goes on the BACK face (mirror when printing). -->
-<g id="PRINT_SMOKE"><path d="M-33.000,-21.000 L33.000,-21.000 A21.000,21.000 0 0 1 33.000,21.000 L-33.000,21.000 A21.000,21.000 0 0 1 -33.000,-21.000 Z M-33.000,-17.000 L-19.000,-17.000 A17.000,17.000 0 0 1 -19.000,17.000 L-33.000,17.000 A17.000,17.000 0 0 1 -33.000,-17.000 Z" fill="#000000" fill-opacity="0.80" fill-rule="evenodd"/></g>
-<g id="CUT"><path d="M-33.000,-21.000 L33.000,-21.000 A21.000,21.000 0 0 1 33.000,21.000 L-33.000,21.000 A21.000,21.000 0 0 1 -33.000,-21.000 Z" fill="none" stroke="#ff0000" stroke-width="0.1"/></g>
-</svg>
