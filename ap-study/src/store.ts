@@ -110,7 +110,13 @@ export function loadState(): State {
   }
   return emptyState();
 }
-export const saveState = (s: State) => localStorage.setItem(KEY, JSON.stringify(s));
+export const saveState = (s: State) => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s));
+  } catch {
+    /* 保存できない環境では、開いている間だけ記録を持つ */
+  }
+};
 
 const LOCAL_DEFAULT: LocalConf = { apiKey: "", ghToken: "", ghRepo: "adamay-ka/ap-study", lastSync: 0 };
 
@@ -121,7 +127,24 @@ export function loadLocal(): LocalConf {
     return LOCAL_DEFAULT;
   }
 }
-export const saveLocal = (c: LocalConf) => localStorage.setItem(LKEY, JSON.stringify(c));
+export const saveLocal = (c: LocalConf) => {
+  try {
+    localStorage.setItem(LKEY, JSON.stringify(c));
+  } catch {
+    /* 同上 */
+  }
+};
+
+/** localStorage が使えるか(使えないと閉じたときに記録が消える) */
+export const storageOk = (() => {
+  try {
+    localStorage.setItem("ap-study-probe", "1");
+    localStorage.removeItem("ap-study-probe");
+    return true;
+  } catch {
+    return false;
+  }
+})();
 
 // ---- 日付 ----
 export const dayStr = (d = new Date()) =>

@@ -3,6 +3,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { getSample, sampleError, type SampleFn } from "./claude";
+import { imageBlob } from "./images";
 import { KANA, type PmQuestion, type Question } from "./store";
 
 const MODEL = "claude-opus-5-5";
@@ -13,7 +15,7 @@ const client = (apiKey: string) => new Anthropic({ apiKey, dangerouslyAllowBrows
 type ImageBlock = Anthropic.ImageBlockParam;
 
 async function imageBlock(path: string): Promise<ImageBlock> {
-  const blob = await (await fetch(path)).blob();
+  const blob = await imageBlob(path);
   const data = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(",")[1]);
@@ -24,7 +26,20 @@ async function imageBlock(path: string): Promise<ImageBlock> {
   return { type: "image", source: { type: "base64", media_type, data } } as ImageBlock;
 }
 
+async function blobs(paths: string[], sample: SampleFn): Promise<Blob[]> {
+  const lim = await sample.limits().catch(() => ({ images: false as boolean | number }));
+  const max = typeof lim.images === "number" ? lim.images : lim.images ? paths.length : 0;
+  return Promise.all(paths.slice(0, max).map(imageBlob));
+}
+
+/** AI が使えるか(claude.ai 上なら API キー不要) */
+export async function aiAvailable(apiKey: string): Promise<boolean> {
+  return !!apiKey || !!(await getSample());
+}
+
 export function errorMessage(e: unknown): string {
+  const se = sampleError(e);
+  if (se) return se;
   if (e instanceof Anthropic.AuthenticationError) return "API キーが正しくありません。設定を確認してください。";
   if (e instanceof Anthropic.RateLimitError) return "API の利用制限に達しました。少し待って再試行してください。";
   if (e instanceof Anthropic.APIConnectionError) return "API に接続できません。通信状況を確認してください。";
@@ -42,6 +57,16 @@ const EXPLAIN_SYSTEM = `あなたは応用情報技術者試験(科目A・四肢
 
 /** 科目A の解説をストリーミングで生成する */
 export async function explain(apiKey: string, q: Question, onText: (t: string) => void): Promise<string> {
+  const sample = await getSample();
+  if (sample) {
+    const body = q.text ? `${q.text}\n${(q.choices ?? []).map((c, i) => `${KANA[i]} ${c}`).join("\n")}\n\n` : "問題は添付画像のとおり。\n";
+    const r = await sample(`${EXPLAIN_SYSTEM}\n\n${body}出典: ${q.examLabel} 問${q.no}\n公式の正解: ${KANA[q.answer]}`, {
+      images: q.img ? await blobs([q.img], sample) : undefined,
+      onText: (e) => onText(e.text),
+    });
+    onText(r.text);
+    return r.text;
+  }
   const content: Anthropic.ContentBlockParam[] = [];
   if (q.img) content.push(await imageBlock(q.img));
   const body = q.text ? `${q.text}\n${(q.choices ?? []).map((c, i) => `${KANA[i]} ${c}`).join("\n")}\n\n` : "";
@@ -90,6 +115,23 @@ const GRADE_SYSTEM = `あなたは応用情報技術者試験(科目B・記述�
 
 /** 科目B の記述解答を採点する */
 export async function grade(apiKey: string, q: PmQuestion, answer: string): Promise<GradeResult> {
+  const sample = await getSample();
+  if (sample) {
+    const prompt = [
+      GRADE_SYSTEM,
+      `出典: ${q.examLabel} 問${q.no}(${q.field})`,
+      q.text ? `【問題文】\n${q.text}` : "【問題文】添付画像のとおり",
+      `【解答例】\n${q.answerText}`,
+      q.commentText ? `【採点講評】\n${q.commentText}` : "",
+      `【受験者の解答】\n${answer}`,
+      '次の JSON だけを返してください: {"score": 数値(20点満点), "items": [{"label": "設問1(1)a", "verdict": "正解"|"部分点"|"不正解"|"未解答", "model": "解答例", "comment": "添削"}], "advice": "改善点"}',
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    const v = GradeSchema.safeParse(await sample.json(prompt, { images: await blobs(q.pages ?? [], sample), modelTier: "complex" }));
+    if (!v.success) throw new Error("採点結果を読み取れませんでした。もう一度お試しください。");
+    return v.data;
+  }
   const content: Anthropic.ContentBlockParam[] = [];
   for (const p of q.pages ?? []) content.push(await imageBlock(p));
   content.push({

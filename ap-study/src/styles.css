@@ -80,3 +80,7 @@ input[type="range"] { padding: 0; }
 .days small { font-size: 10px; color: var(--sub); }
 .self { margin-top: 12px; }
 .gate { margin-top: 20vh; }
+.modal { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / .45); }
+.modal .card { width: 100%; max-width: 420px; margin: 0; }
+body { padding-top: env(safe-area-inset-top); }
+.qimg.loading { display: flex; align-items: center; justify-content: center; min-height: 160px; color: var(--sub); }

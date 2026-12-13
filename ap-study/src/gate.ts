@@ -10,10 +10,20 @@ async function derive(password: string): Promise<string> {
   return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export const isUnlocked = () => localStorage.getItem(KEY) === HASH;
+export const isUnlocked = () => {
+  try {
+    return localStorage.getItem(KEY) === HASH;
+  } catch {
+    return false;
+  }
+};
 
 export async function unlock(password: string): Promise<boolean> {
   if ((await derive(password)) !== HASH) return false;
-  localStorage.setItem(KEY, HASH);
+  try {
+    localStorage.setItem(KEY, HASH);
+  } catch {
+    /* 保存できなくてもこの回は開く */
+  }
   return true;
 }

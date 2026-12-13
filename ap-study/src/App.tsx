@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { errorMessage, explain, grade, type GradeResult } from "./ai";
+import { aiAvailable, errorMessage, explain, grade, type GradeResult } from "./ai";
+import { onClaude } from "./claude";
+import { QImg } from "./images";
 import { isUnlocked, unlock } from "./gate";
 import { SYNC_BRANCH, syncGitHub } from "./github";
 import {
@@ -18,6 +20,7 @@ import {
   record,
   saveLocal,
   saveState,
+  storageOk,
   streak,
   type Choice,
   type LocalConf,
@@ -44,6 +47,10 @@ export default function App() {
   const [run, setRun] = useState<Run | null>(null);
   const [syncMsg, setSyncMsg] = useState("");
   const [unlocked, setUnlocked] = useState(isUnlocked);
+  const [ai, setAi] = useState(false);
+  useEffect(() => {
+    void aiAvailable(local.apiKey).then(setAi);
+  }, [local.apiKey]);
 
   const setState = (f: (s: State) => State) =>
     setStateRaw((s) => {
@@ -61,7 +68,7 @@ export default function App() {
     fetch("data/pm.json").then((r) => r.json()).then(setPms).catch(() => setPms([]));
   }, []);
 
-  const canSync = !!(local.ghToken && local.ghRepo);
+  const canSync = !onClaude && !!(local.ghToken && local.ghRepo);
   const stateRef = useRef(state);
   stateRef.current = state;
   const sync = async () => {
@@ -90,12 +97,13 @@ export default function App() {
         state={state}
         setState={setState}
         apiKey={local.apiKey}
+        ai={ai}
         onExit={() => setRun(null)}
       />
     );
   }
   if (run?.kind === "pm") {
-    return <PmRun q={run.q} state={state} setState={setState} apiKey={local.apiKey} onExit={() => setRun(null)} />;
+    return <PmRun q={run.q} state={state} setState={setState} apiKey={local.apiKey} ai={ai} onExit={() => setRun(null)} />;
   }
 
   return (
@@ -276,8 +284,10 @@ function Drill(p: {
   state: State;
   setState: (f: (s: State) => State) => void;
   apiKey: string;
+  ai: boolean;
   onExit: () => void;
 }) {
+  const [ask, dialog] = useAsk();
   const mock = p.run.kind === "mock";
   const [queue, setQueue] = useState(p.run.qs);
   const [i, setI] = useState(0);
@@ -418,6 +428,7 @@ function Drill(p: {
   const cur = mock ? answers[q.id] : picked;
   return (
     <div className="app run">
+      {dialog}
       <RunHeader title={p.run.title} onExit={p.onExit} right={mock ? `残り ${mmss(Math.max(0, LIMIT - sec))}` : `${i + 1}/${queue.length}`} />
       <div className="bar">
         <div style={{ width: `${((i + (answered ? 1 : 0)) / queue.length) * 100}%` }} />
@@ -427,7 +438,7 @@ function Drill(p: {
           {q.examLabel} 問{q.no}・{CATS[q.cat]}
           {mock && ` (${i + 1}/${queue.length})`}
         </div>
-        {q.img ? <img className="qimg" src={q.img} alt={`問${q.no}`} /> : <p className="qtext">{q.text}</p>}
+        {q.img ? <QImg src={q.img} alt={`問${q.no}`} /> : <p className="qtext">{q.text}</p>}
         <div className={q.choices ? "choices" : "choices grid"}>
           {KANA.map((k, idx) => {
             const c = idx as Choice;
@@ -465,9 +476,9 @@ function Drill(p: {
             </div>
             <button
               className="primary"
-              onClick={() => {
+              onClick={async () => {
                 const blank = queue.filter((mq) => answers[mq.id] === undefined).length;
-                if (confirm(blank ? `未解答が ${blank} 問あります。採点しますか?` : "採点しますか?")) finishMock();
+                if (await ask(blank ? `未解答が ${blank} 問あります。採点しますか?` : "採点しますか?")) finishMock();
               }}
             >
               解答を終了して採点
@@ -483,8 +494,8 @@ function Drill(p: {
             {expl && <div className="expl">{expl}</div>}
             {explErr && <p className="ng">{explErr}</p>}
             {!expl && !explBusy && (
-              <button onClick={askExplain} disabled={!p.apiKey}>
-                {p.apiKey ? "AI解説を見る" : "AI解説(設定で API キーを入力)"}
+              <button onClick={askExplain} disabled={!p.ai}>
+                {p.ai ? "AI解説を見る" : "AI解説(設定で API キーを入力)"}
               </button>
             )}
             {explBusy && !expl && <p className="sub">解説を作成中…</p>}
@@ -551,7 +562,7 @@ function TabB(p: { state: State; pms: PmQuestion[]; setRun: (r: Run) => void }) 
   );
 }
 
-function PmRun(p: { q: PmQuestion; state: State; setState: (f: (s: State) => State) => void; apiKey: string; onExit: () => void }) {
+function PmRun(p: { q: PmQuestion; state: State; setState: (f: (s: State) => State) => void; apiKey: string; ai: boolean; onExit: () => void }) {
   const draftKey = `ap-study-draft-${p.q.id}`;
   const [answer, setAnswer] = useState(() => localStorage.getItem(draftKey) ?? "");
   const [sec, setSec] = useState(0);
@@ -599,7 +610,7 @@ function PmRun(p: { q: PmQuestion; state: State; setState: (f: (s: State) => Sta
     <div className="app run">
       <RunHeader title={`${p.q.examLabel} 問${p.q.no} ${p.q.field}`} onExit={p.onExit} right={`${mmss(sec)} / 30:00`} />
       <main>
-        {p.q.pages?.map((src) => <img key={src} className="qimg" src={src} alt="問題" />)}
+        {p.q.pages?.map((src) => <QImg key={src} src={src} alt="問題" />)}
         {p.q.text && <p className="qtext">{p.q.text}</p>}
 
         {!result && (
@@ -608,8 +619,8 @@ function PmRun(p: { q: PmQuestion; state: State; setState: (f: (s: State) => Sta
             <p className="sub">設問番号を付けて書いてください。例: 設問1(1) a: … / 設問2: …</p>
             <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} rows={12} placeholder={"設問1(1) a: \n設問1(2): \n設問2: "} />
             {err && <p className="ng">{err}</p>}
-            <button className="primary" disabled={busy || !answer.trim() || !p.apiKey} onClick={submit}>
-              {busy ? "採点中…(1分ほどかかります)" : p.apiKey ? "AI採点する" : "AI採点(設定で API キーを入力)"}
+            <button className="primary" disabled={busy || !answer.trim() || !p.ai} onClick={submit}>
+              {busy ? "採点中…(1分ほどかかります)" : p.ai ? "AI採点する" : "AI採点(設定で API キーを入力)"}
             </button>
             <button onClick={() => { stopped.current = true; setShowModel(true); }}>解答例を見て自己採点する</button>
           </section>
@@ -780,7 +791,18 @@ function Settings(p: {
   syncMsg: string;
 }) {
   const file = useRef<HTMLInputElement>(null);
-  const exportData = () => {
+  const [ask, dialog] = useAsk();
+  const [copied, setCopied] = useState("");
+  const exportData = async () => {
+    if (onClaude) {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(p.state));
+        setCopied("学習記録をコピーしました。メモアプリなどに貼り付けて保存してください。");
+      } catch {
+        setCopied("コピーできませんでした。");
+      }
+      return;
+    }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(p.state)], { type: "application/json" }));
     a.download = `ap-study-${dayStr()}.json`;
@@ -791,15 +813,17 @@ function Settings(p: {
       const data = JSON.parse(await f.text()) as State;
       if (data.v !== 1) throw new Error("形式が違います");
       p.setState((s) => merge(s, data));
-      alert("取り込みました(手元の記録とマージ)");
+      await ask("取り込みました(手元の記録とマージ)", true);
     } catch (e) {
-      alert(`取り込めませんでした: ${e instanceof Error ? e.message : e}`);
+      await ask(`取り込めませんでした: ${e instanceof Error ? e.message : e}`, true);
     }
   };
 
   return (
     <>
+      {dialog}
       <h1>設定</h1>
+      {!storageOk && <div className="card warn">この画面では記録を保存できません。閉じると学習記録が消えます。</div>}
       <section className="card">
         <h2>試験日(予約した日に合わせる)</h2>
         <label>
@@ -816,6 +840,13 @@ function Settings(p: {
         </label>
       </section>
 
+      {onClaude ? (
+        <section className="card">
+          <h2>AI解説・AI採点</h2>
+          <p className="sub">claude.ai 上で開いているので、API キーなしで使えます(初回に利用の許可を求められます)。</p>
+        </section>
+      ) : (
+        <>
       <section className="card">
         <h2>Claude API キー(AI解説・AI採点)</h2>
         <input type="password" autoComplete="off" placeholder="sk-ant-…" value={p.local.apiKey} onChange={(e) => p.setLocal({ ...p.local, apiKey: e.target.value.trim() })} />
@@ -843,15 +874,18 @@ function Settings(p: {
         </p>
       </section>
 
+        </>
+      )}
       <section className="card">
         <h2>バックアップ</h2>
-        <button onClick={exportData}>学習記録をファイルに書き出す</button>
+        <button onClick={exportData}>{onClaude ? "学習記録をコピー" : "学習記録をファイルに書き出す"}</button>
+        {copied && <p className="sub">{copied}</p>}
         <button onClick={() => file.current?.click()}>ファイルから取り込む</button>
         <input ref={file} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importData(e.target.files[0])} />
         <button
           className="danger"
           onClick={() => {
-            if (confirm("この端末の学習記録をすべて消します。元に戻せません。よろしいですか?")) p.setState(() => emptyState());
+            void ask("この端末の学習記録をすべて消します。元に戻せません。よろしいですか?").then((ok) => ok && p.setState(() => emptyState()));
           }}
         >
           学習記録をリセット
@@ -892,4 +926,28 @@ function Gate(p: { onOk: () => void }) {
       </main>
     </div>
   );
+}
+
+// ---------------- 確認ダイアログ(confirm / alert の代わり) ----------------
+function useAsk() {
+  const [q, setQ] = useState<{ msg: string; okOnly: boolean; resolve: (ok: boolean) => void } | null>(null);
+  const ask = (msg: string, okOnly = false) => new Promise<boolean>((resolve) => setQ({ msg, okOnly, resolve }));
+  const close = (ok: boolean) => {
+    q?.resolve(ok);
+    setQ(null);
+  };
+  const el = q && (
+    <div className="modal" role="dialog" aria-modal="true">
+      <div className="card">
+        <p>{q.msg}</p>
+        <div className="nextrow">
+          {!q.okOnly && <button onClick={() => close(false)}>キャンセル</button>}
+          <button className="primary" onClick={() => close(true)}>
+            OK
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+  return [ask, el] as const;
 }
