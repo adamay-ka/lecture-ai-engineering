@@ -14,9 +14,9 @@ def mat(name, col, rough=0.5, metal=0.0, trans=0.0, alpha=1.0, ior=1.49):
 W_=mat('white',(0.86,0.85,0.82),0.55)
 M={**({'skin_onepiece':W_} if VAR=='onepiece' else {'skin_front':W_,'skin_rear':W_}),'neck':mat('blk',(0.008,0.008,0.009),0.45),'foot':mat('blk2',(0.008,0.008,0.009),0.45),
    'chassis':mat('frame',(0.012,0.012,0.012),0.7),'cover':mat('cover',(0.08,0.08,0.09),0.6),
-   'hc_black':mat('hcb',(0.012,0.012,0.012),0.6),'hc_grey':mat('hcg',(0.8,0.8,0.8),0.6),
-   'acrylic':mat('acr',(1,1,1),0.02,trans=1.0),'smoke':mat('smoke',(0,0,0),0.3,alpha=0.8),
-   'mirror':mat('mirror',(0.9,0.92,0.95),0.03,metal=1.0,alpha=0.8)}
+   'hc_black':mat('hcb',(0.012,0.012,0.012),0.6),'hc_grey':mat('hcg',(0.012,0.012,0.012),0.6),
+   'acrylic':mat('acr',(1,1,1),0.02,trans=1.0),'blackprint':mat('bp',(0.004,0.004,0.004),0.15),
+   'camboard':mat('cb',(0.01,0.08,0.03),0.5),'camlens':mat('cl',(0.006,0.006,0.006),0.25),'camglass':mat('cg',(0.02,0.02,0.05),0.02,metal=0.6)}
 for k,m in M.items():
     bpy.ops.wm.stl_import(filepath=S+k+'.stl', global_scale=0.001)
     o=bpy.context.selected_objects[0]; o.name=k; o.data.materials.append(m)
@@ -46,12 +46,12 @@ def area(loc,size,power,col=(1,1,1)):
     o=bpy.data.objects.new('a',l); o.location=loc; sc.collection.objects.link(o)
     d=Vector((0,0,0.04))-Vector(loc); o.rotation_euler=d.to_track_quat('-Z','Y').to_euler()
 area((-0.5,0.5,0.7),0.6,40,(1,0.96,0.9)); area((0.6,0.3,0.4),0.5,8); area((0,-0.3,0.6),0.5,6); area((0.15,0.25,0.25),0.15,3)
-def cam(name, loc, lens, target=(0,0,0.04), f=2.8):
+def cam(name, loc, lens, f=2.8, target=(0,0,0.034)):
     c=bpy.data.cameras.new(name); c.lens=lens; c.dof.use_dof=True; c.dof.aperture_fstop=f
     o=bpy.data.objects.new(name,c); o.location=loc; sc.collection.objects.link(o)
     d=Vector(target)-Vector(loc); o.rotation_euler=d.to_track_quat('-Z','Y').to_euler(); c.dof.focus_distance=d.length-0.02
     return o
-cams={'front':cam('front',(0,0.42,0.075),70,f=11),'threequarter':cam('tq',(-0.27,0.34,0.13),70,f=8),'back':cam('bk',(0.25,-0.33,0.14),70,f=8),'side':cam('sd',(0.33,0.17,0.11),85,f=8)}
+cams={'front':cam('front',(0,0.42,0.065),70,f=11,target=(0,0,0.034)),'threequarter':cam('tq',(-0.27,0.34,0.13),70,f=8),'back':cam('bk',(0.25,-0.33,0.14),70,f=8),'side':cam('sd',(0.33,0.17,0.11),85,f=8)}
 sc.render.engine='CYCLES'; sc.cycles.samples=SAMPLES; sc.cycles.use_denoising=True; sc.cycles.device='CPU'
 sc.cycles.max_bounces=12; sc.cycles.transparent_max_bounces=16; sc.cycles.transmission_bounces=12
 sc.render.resolution_x=1280; sc.render.resolution_y=960; sc.render.image_settings.file_format='PNG'
