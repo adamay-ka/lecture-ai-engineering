@@ -1,6 +1,6 @@
-"""MADO M3 (長円ミラー) ディスプレイ無し版 v3 — 細縁・横長 / 外装2分割・一体 の両案
+"""MADO M3 (長円ミラー) ディスプレイ無し版 v4 — 細縁・横長 / 外装2分割・一体 の両案
 
-    python build.py   →  v3/common, v3/skin_split, v3/skin_onepiece, v3/acrylic
+    python build.py   →  v4/common, v4/skin_split, v4/skin_onepiece, v4/acrylic
 
 作図座標(ローカル): X=横幅(正面から見て右が+), Y=高さ(-Yが底), Z=奥行き(Z=0が前面, Z=D が背面)
 ※ 左手系になるので、最後に全部品を X 反転して実物の向きにしている。
@@ -13,10 +13,10 @@ import os
 import cadquery as cq
 import ezdxf
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v3")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v4")
 
 # ───────── パラメータ [mm] ─────────
-W, H, D = 130.0, 48.0, 40.0      # 外形 (v3: 高さを 64→48 にして横長に)
+W, H, D = 110.0, 48.0, 40.0      # 外形 (v4: 幅 130→110, 高さ 48)
 WALL = 2.4
 BEZEL = 6.0                       # 見える縁の幅
 BACK_R = 8.0                      # 背面の丸み
@@ -32,23 +32,26 @@ PILOT_M25, PILOT_M2, CLR_M25 = 2.1, 1.6, 2.9
 ZS = D - BACK_R - 2.0                             # 外装の分割位置 (丸みの2mm手前)
 LED_X = W / 2 - 3.6
 
-MIR_X0, MIR_X1, MIR_H = -ACR_W / 2 + 2.5, -2.0, ACR_H - 5.0     # 黒印刷の抜き (=透明のカメラ窓)
-CAM_X, CAM_Y = (MIR_X0 + MIR_X1) / 2, 0.0
 # 透明→黒のつなぎ目: 六角の網点 (黒地に透明の六角の抜き。右へ行くほど小さくなる)
+# 抜きはすべて閉じた六角。透明部の右端も六角の辺に沿ったギザギザで終わる。
 CLEAR_BORDER = 2.5                 # 透明部のまわりに残す黒枠
-TR_X0, TR_X1 = -14.0, 4.0          # つなぎ目の範囲 (X0 より左は全面透明, X1 で真っ黒)
-TR_PITCH, TR_MIN, TR_MAX = 2.4, 0.15, 0.88   # 網点のピッチ / 抜きの最小・最大比率 (黒線の最小幅 約0.29mm)
+TR_ROWS = 7                        # 中心から上下それぞれの段数 (最上段の頂点が黒枠にちょうど接する)
+TR_PITCH = (ACR_H / 2 - CLEAR_BORDER) / (TR_ROWS * math.sqrt(3) / 2 + 1 / math.sqrt(3))
+TR_X0 = round(-8.0 / TR_PITCH) * TR_PITCH      # ここまで全面透明 (網点の格子に合わせる)
+TR_X1 = TR_X0 + 16.0               # ここで真っ黒
+TR_MIN, TR_MAX = 0.15, 0.74        # 抜きの最小・最大比率 (黒線の最小幅 約0.3mm)
+CAM_X, CAM_Y = -24.0, 0.0          # レンズ中心 (左の柱を避けて透明部の中央よりやや右)
 LENS_HOLE = 15.0
 CAM_LENS_H = 14.0     # ★基板表面→レンズ先端。実物を測って合わせる
 CAM_STANDOFF = max(2.0, (ACR_RECESS + ACR_T + 0.6) + CAM_LENS_H - (RING_T + FRAME_T))
 CAM_HOLES = [(-10.5, 0.0), (10.5, 0.0), (-10.5, 12.5), (10.5, 12.5)]
-POSTS = [(-52.0, 0.0), (-12.0, 13.5), (-12.0, -13.5), (33.5, 13.5), (33.5, -13.5)]   # シャーシ→裏ぶたの突っ張り柱
-POST_R = 2.3
+POSTS = [(-44.5, 0.0), (44.5, 0.0), (-2.0, 15.2), (-2.0, -15.2), (14.0, 15.2), (14.0, -15.2)]   # シャーシ→裏ぶたの突っ張り柱
+POST_R = 2.0
 
 HEX_AF, HEX_WALL, HC_BORDER, HC_CLR = 7.0, 1.2, 2.5, 0.1
 XIAO_W, XIAO_T = 17.8, 1.2
-USB_X = 44.0
-GROVE_W, GROVE_H, GROVE_X, GROVE_Y = 35.0, 25.0, 10.0, 0.0
+USB_X = W / 2 - 21.0
+GROVE_W, GROVE_H, GROVE_X, GROVE_Y = 35.0, 25.0, 6.5, 0.0
 TILT = 10.0
 FOOT_W, FOOT_D, FOOT_T = 66.0, 44.0, 4.0
 NECK_W, NECK_D, NECK_H = 34.0, 22.0, 6.5
@@ -141,7 +144,7 @@ def make_chassis():
     f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(CAM_X, CAM_Y).circle(LENS_HOLE / 2).extrude(FRAME_T + CAM_STANDOFF))
     for x, y in POSTS:                                       # 裏ぶたに当たる突っ張り柱 (根元は円すい)
         f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(POST_R).extrude(D - COVER_T - zt))
-        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(POST_R + 1.0).extrude(1.0, taper=45))
+        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(POST_R + 0.3).extrude(0.3, taper=45))
     return f
 
 
@@ -175,7 +178,7 @@ def make_cover():
         c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(x, y).circle(CLR_M25 / 2).extrude(COVER_T))
     c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(USB_X, 0).slot2D(13.5, 8.0, 90).extrude(COVER_T))
     vy = H / 2 - COVER_OFF - 4.0
-    vents = [(i * 4.0, sy * y) for y in (vy, vy - 3.5) for sy in (-1, 1) for i in range(-8, 9)]
+    vents = [(i * 4.0, sy * y) for y in (vy, vy - 3.5) for sy in (-1, 1) for i in range(-6, 7)]
     px = USB_X - 2.2
     for sy in (-1, 1):
         post = cq.Workplane("XY").workplane(offset=z0 - 12).center(px, sy * (XIAO_W / 2 + 0.95)).rect(7.0, 3.5).extrude(12)
@@ -237,17 +240,18 @@ def dxf_stadium(msp, x0, x1, h, layer, y=0.0):
 
 
 def clear_hexes():
-    """つなぎ目の六角抜き [(x, y, 対辺寸法)]。頂点が上を向く六角。"""
+    """六角の抜き [(x, y, 対辺寸法, 全面透明部につながるか)]。頂点が上を向く六角。"""
     out = []
-    dy = TR_PITCH * math.sqrt(3) / 2
-    nj = int(ACR_H / 2 / dy) + 2
-    for j in range(-nj, nj + 1):
-        i0 = int((TR_X0 - 2 * TR_PITCH) / TR_PITCH) - 1
-        for i in range(i0, int(TR_X1 / TR_PITCH) + 2):
-            x = i * TR_PITCH + (TR_PITCH / 2 if j % 2 else 0)
+    p = TR_PITCH
+    dy = p * math.sqrt(3) / 2
+    for j in range(-TR_ROWS, TR_ROWS + 1):
+        off = -p / 2 if j % 2 else 0.0
+        out.append((TR_X0 + off, j * dy, p + 0.004, True))          # 透明部の右端になる列 (実寸の六角)
+        for i in range(1, 40):
+            x = TR_X0 + off + i * p
             sc = min(TR_MAX, (TR_X1 - x) / (TR_X1 - TR_X0))
-            if x >= TR_X0 - TR_PITCH / 2 and sc >= TR_MIN:
-                out.append((x, j * dy, TR_PITCH * sc))
+            if sc >= TR_MIN:
+                out.append((x, j * dy, p * sc, False))
     return out
 
 
@@ -261,11 +265,11 @@ def print_shapes():
         cx = ACR_W / 2 - ACR_H / 2
         return LineString([(-cx, 0), (cx, 0)]).buffer(r, quad_segs=64)
     hexes = []
-    for x, y, af in clear_hexes():
+    for x, y, af, _ in clear_hexes():
         rr = af / math.sqrt(3)
         hexes.append(Polygon([(x + rr * math.cos(math.radians(30 + 60 * k)),
                                y + rr * math.sin(math.radians(30 + 60 * k))) for k in range(6)]))
-    clear = unary_union([box(-ACR_W, -ACR_H, TR_X0, ACR_H)] + hexes).intersection(st(CLEAR_BORDER))
+    clear = unary_union([box(-ACR_W, -ACR_H, TR_X0 - TR_PITCH / 2 + 0.002, ACR_H)] + hexes).intersection(st(CLEAR_BORDER))
     outline = st(0)
     return outline, clear, outline.difference(clear)
 
@@ -376,7 +380,7 @@ def main():
                 v = loc[names[i]].intersect(loc[names[j]]).val().Volume()
                 if v > 0.01:
                     print(f"  !! interference {names[i]} x {names[j]}: {v:.2f} mm3")
-    print(f"acrylic {ACR_W:.1f} x {ACR_H:.1f}  clear to x {TR_X0}, black from x {TR_X1}  "
+    print(f"acrylic {ACR_W:.1f} x {ACR_H:.1f}  clear to x {TR_X0:.2f}, black from x {TR_X1:.2f}, pitch {TR_PITCH:.3f}  "
           f"CAM_STANDOFF {CAM_STANDOFF:.1f}  ZS {ZS}")
     make_acrylic_files()
 
