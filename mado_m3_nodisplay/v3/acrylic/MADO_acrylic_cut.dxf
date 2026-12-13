@@ -489,7 +489,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461388.2331597223
+2461388.2942708335
   9
 $TDUCREATE
  40
@@ -497,7 +497,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461388.2331597223
+2461388.2942708335
   9
 $TDUUPDATE
  40
@@ -549,7 +549,7 @@ $SPLINESEGS
   9
 $HANDSEED
   5
-41
+37
   9
 $SURFTAB1
  70
@@ -929,11 +929,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{8CB3BDB2-F66A-4555-AFA1-61E8C0AA2125}
+{899D97DC-CE91-4675-BDE4-5ECB713E05BE}
   9
 $VERSIONGUID
   2
-{AFB123BA-34B4-40E1-ABE9-55974F51EBC6}
+{198602F7-C155-4850-B536-14ECEE4B2ED2}
   9
 $EXTNAMES
 290
@@ -1323,9 +1323,9 @@ ISM
   0
 CLASS
   1
-LAYOUT
+ACDBPLACEHOLDER
   2
-AcDbLayout
+AcDbPlaceHolder
   3
 ObjectDBX Classes
  90
@@ -1339,9 +1339,9 @@ ObjectDBX Classes
   0
 CLASS
   1
-ACDBPLACEHOLDER
+LAYOUT
   2
-AcDbPlaceHolder
+AcDbLayout
   3
 ObjectDBX Classes
  90
@@ -1549,7 +1549,7 @@ LAYER
 100
 AcDbSymbolTable
  70
-5
+3
   0
 LAYER
   5
@@ -1616,54 +1616,6 @@ CUT
 0
  62
 1
-  6
-Continuous
-370
--3
-390
-13
-347
-21
-  0
-LAYER
-  5
-30
-330
-1
-100
-AcDbSymbolTableRecord
-100
-AcDbLayerTableRecord
-  2
-PRINT_SMOKE_OPENING
- 70
-0
- 62
-5
-  6
-Continuous
-370
--3
-390
-13
-347
-21
-  0
-LAYER
-  5
-31
-330
-1
-100
-AcDbSymbolTableRecord
-100
-AcDbLayerTableRecord
-  2
-MIRROR_FILM_TEMPLATE
- 70
-0
- 62
-3
   6
 Continuous
 370
@@ -1773,7 +1725,7 @@ ACAD
   0
 APPID
   5
-3E
+34
 330
 3
 100
@@ -1787,7 +1739,7 @@ HATCHBACKGROUNDCOLOR
   0
 APPID
   5
-3F
+35
 330
 3
 100
@@ -2097,7 +2049,7 @@ ENTITIES
   0
 LINE
   5
-32
+30
 330
 17
 100
@@ -2107,19 +2059,69 @@ CUT
 100
 AcDbLine
  10
--33.0
+-41.0
  20
--25.85
+-17.85
  30
 0.0
  11
-33.0
+41.0
  21
--25.85
+-17.85
  31
 0.0
   0
 LINE
+  5
+31
+330
+17
+100
+AcDbEntity
+  8
+CUT
+100
+AcDbLine
+ 10
+-41.0
+ 20
+17.85
+ 30
+0.0
+ 11
+41.0
+ 21
+17.85
+ 31
+0.0
+  0
+ARC
+  5
+32
+330
+17
+100
+AcDbEntity
+  8
+CUT
+100
+AcDbCircle
+ 10
+41.0
+ 20
+0.0
+ 30
+0.0
+ 40
+17.85
+100
+AcDbArc
+ 50
+-90.0
+ 51
+90.0
+  0
+ARC
   5
 33
 330
@@ -2129,265 +2131,15 @@ AcDbEntity
   8
 CUT
 100
-AcDbLine
- 10
--33.0
- 20
-25.85
- 30
-0.0
- 11
-33.0
- 21
-25.85
- 31
-0.0
-  0
-ARC
-  5
-34
-330
-17
-100
-AcDbEntity
-  8
-CUT
-100
 AcDbCircle
  10
-33.0
+-41.0
  20
 0.0
  30
 0.0
  40
-25.85
-100
-AcDbArc
- 50
--90.0
- 51
-90.0
-  0
-ARC
-  5
-35
-330
-17
-100
-AcDbEntity
-  8
-CUT
-100
-AcDbCircle
- 10
--33.0
- 20
-0.0
- 30
-0.0
- 40
-25.85
-100
-AcDbArc
- 50
-90.0
- 51
-270.0
-  0
-LINE
-  5
-36
-330
-17
-100
-AcDbEntity
-  8
-PRINT_SMOKE_OPENING
-100
-AcDbLine
- 10
--33.0
- 20
--22.85
- 30
-0.0
- 11
--24.85
- 21
--22.85
- 31
-0.0
-  0
-LINE
-  5
-37
-330
-17
-100
-AcDbEntity
-  8
-PRINT_SMOKE_OPENING
-100
-AcDbLine
- 10
--33.0
- 20
-22.85
- 30
-0.0
- 11
--24.85
- 21
-22.85
- 31
-0.0
-  0
-ARC
-  5
-38
-330
-17
-100
-AcDbEntity
-  8
-PRINT_SMOKE_OPENING
-100
-AcDbCircle
- 10
--24.85
- 20
-0.0
- 30
-0.0
- 40
-22.85
-100
-AcDbArc
- 50
--90.0
- 51
-90.0
-  0
-ARC
-  5
-39
-330
-17
-100
-AcDbEntity
-  8
-PRINT_SMOKE_OPENING
-100
-AcDbCircle
- 10
--33.0
- 20
-0.0
- 30
-0.0
- 40
-22.85
-100
-AcDbArc
- 50
-90.0
- 51
-270.0
-  0
-LINE
-  5
-3A
-330
-17
-100
-AcDbEntity
-  8
-MIRROR_FILM_TEMPLATE
-100
-AcDbLine
- 10
--33.0
- 20
--83.85
- 30
-0.0
- 11
--24.85
- 21
--83.85
- 31
-0.0
-  0
-LINE
-  5
-3B
-330
-17
-100
-AcDbEntity
-  8
-MIRROR_FILM_TEMPLATE
-100
-AcDbLine
- 10
--33.0
- 20
--36.15
- 30
-0.0
- 11
--24.85
- 21
--36.15
- 31
-0.0
-  0
-ARC
-  5
-3C
-330
-17
-100
-AcDbEntity
-  8
-MIRROR_FILM_TEMPLATE
-100
-AcDbCircle
- 10
--24.85
- 20
--60.0
- 30
-0.0
- 40
-23.85
-100
-AcDbArc
- 50
--90.0
- 51
-90.0
-  0
-ARC
-  5
-3D
-330
-17
-100
-AcDbEntity
-  8
-MIRROR_FILM_TEMPLATE
-100
-AcDbCircle
- 10
--33.0
- 20
--60.0
- 30
-0.0
- 40
-23.85
+17.85
 100
 AcDbArc
  50
@@ -3385,7 +3137,7 @@ CREATED_BY_EZDXF
   3
 WRITTEN_BY_EZDXF
 350
-40
+36
   0
 DICTIONARYVAR
   5
@@ -3397,11 +3149,11 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-13T05:35:45.160704+00:00
+1.4.5 @ 2026-12-13T07:03:45.762704+00:00
   0
 DICTIONARYVAR
   5
-40
+36
 330
 2D
 100
@@ -3409,7 +3161,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-13T05:35:45.161378+00:00
+1.4.5 @ 2026-12-13T07:03:45.764953+00:00
   0
 ENDSEC
   0

@@ -1,6 +1,6 @@
-"""MADO M3 (長円ミラー) ディスプレイ無し版 v2 — 細縁 / 外装2分割・一体 の両案
+"""MADO M3 (長円ミラー) ディスプレイ無し版 v3 — 細縁・横長 / 外装2分割・一体 の両案
 
-    python build.py   →  v2/common, v2/skin_split, v2/skin_onepiece, v2/acrylic
+    python build.py   →  v3/common, v3/skin_split, v3/skin_onepiece, v3/acrylic
 
 作図座標(ローカル): X=横幅(正面から見て右が+), Y=高さ(-Yが底), Z=奥行き(Z=0が前面, Z=D が背面)
 ※ 左手系になるので、最後に全部品を X 反転して実物の向きにしている。
@@ -13,10 +13,10 @@ import os
 import cadquery as cq
 import ezdxf
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v2")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v3")
 
 # ───────── パラメータ [mm] ─────────
-W, H, D = 130.0, 64.0, 40.0      # 外形
+W, H, D = 130.0, 48.0, 40.0      # 外形 (v3: 高さを 64→48 にして横長に)
 WALL = 2.4
 BEZEL = 6.0                       # 見える縁の幅
 BACK_R = 8.0                      # 背面の丸み
@@ -32,19 +32,19 @@ PILOT_M25, PILOT_M2, CLR_M25 = 2.1, 1.6, 2.9
 ZS = D - BACK_R - 2.0                             # 外装の分割位置 (丸みの2mm手前)
 LED_X = W / 2 - 3.6
 
-MIR_X0, MIR_X1, MIR_H = -ACR_W / 2 + 3.0, -2.0, ACR_H - 6.0     # スモーク印刷の抜き
-MIR_FILM_MARGIN = 1.0
+MIR_X0, MIR_X1, MIR_H = -ACR_W / 2 + 2.5, -2.0, ACR_H - 5.0     # 黒印刷の抜き (=透明のカメラ窓)
 CAM_X, CAM_Y = (MIR_X0 + MIR_X1) / 2, 0.0
 LENS_HOLE = 15.0
 CAM_LENS_H = 14.0     # ★基板表面→レンズ先端。実物を測って合わせる
 CAM_STANDOFF = max(2.0, (ACR_RECESS + ACR_T + 0.6) + CAM_LENS_H - (RING_T + FRAME_T))
 CAM_HOLES = [(-10.5, 0.0), (10.5, 0.0), (-10.5, 12.5), (10.5, 12.5)]
-POSTS = [(sx * 38.0, sy * 21.0) for sx in (-1, 1) for sy in (-1, 1)]   # シャーシ→裏ぶたの突っ張り柱
+POSTS = [(-52.0, 0.0), (-12.0, 13.5), (-12.0, -13.5), (33.5, 13.5), (33.5, -13.5)]   # シャーシ→裏ぶたの突っ張り柱
+POST_R = 2.3
 
 HEX_AF, HEX_WALL, HC_BORDER, HC_CLR = 7.0, 1.2, 2.5, 0.1
 XIAO_W, XIAO_T = 17.8, 1.2
 USB_X = 44.0
-GROVE_W, GROVE_H, GROVE_X, GROVE_Y = 35.0, 25.0, -8.0, 0.0
+GROVE_W, GROVE_H, GROVE_X, GROVE_Y = 35.0, 25.0, 10.0, 0.0
 TILT = 10.0
 FOOT_W, FOOT_D, FOOT_T = 66.0, 44.0, 4.0
 NECK_W, NECK_D, NECK_H = 34.0, 22.0, 6.5
@@ -136,8 +136,8 @@ def make_chassis():
                   .circle(PILOT_M2 / 2).extrude(6))
     f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(CAM_X, CAM_Y).circle(LENS_HOLE / 2).extrude(FRAME_T + CAM_STANDOFF))
     for x, y in POSTS:                                       # 裏ぶたに当たる突っ張り柱 (根元は円すい)
-        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(3.0).extrude(D - COVER_T - zt))
-        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(5.0).extrude(2.0, taper=45))
+        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(POST_R).extrude(D - COVER_T - zt))
+        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(POST_R + 1.0).extrude(1.0, taper=45))
     return f
 
 
@@ -170,7 +170,8 @@ def make_cover():
     for x, y, _ in col_positions():
         c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(x, y).circle(CLR_M25 / 2).extrude(COVER_T))
     c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(USB_X, 0).slot2D(13.5, 8.0, 90).extrude(COVER_T))
-    vents = [(i * 4.0, y) for y in (-18, -14, 14, 18) for i in range(-8, 9)]
+    vy = H / 2 - COVER_OFF - 4.0
+    vents = [(i * 4.0, sy * y) for y in (vy, vy - 3.5) for sy in (-1, 1) for i in range(-8, 9)]
     px = USB_X - 2.2
     for sy in (-1, 1):
         post = cq.Workplane("XY").workplane(offset=z0 - 12).center(px, sy * (XIAO_W / 2 + 0.95)).rect(7.0, 3.5).extrude(12)
@@ -249,12 +250,9 @@ def make_acrylic_files():
     doc.header["$MEASUREMENT"] = 1
     msp = doc.modelspace()
     doc.layers.add("CUT", color=1)
-    doc.layers.add("PRINT_SMOKE_OPENING", color=5)
-    doc.layers.add("MIRROR_FILM_TEMPLATE", color=3)
+    doc.layers.add("PRINT_BLACK_OPENING", color=5)
     dxf_stadium(msp, -aw / 2, aw / 2, ah, "CUT")
-    dxf_stadium(msp, MIR_X0, MIR_X1, MIR_H, "PRINT_SMOKE_OPENING")
-    m = MIR_FILM_MARGIN
-    dxf_stadium(msp, MIR_X0 - m, MIR_X1 + m, MIR_H + 2 * m, "MIRROR_FILM_TEMPLATE", y=-60)
+    dxf_stadium(msp, MIR_X0, MIR_X1, MIR_H, "PRINT_BLACK_OPENING")
     doc.saveas(os.path.join(d, "MADO_acrylic_cut_and_print_layout.dxf"))
     # --- SVG / PDF (印刷入稿用。表から見た図) ---
     pad = 10
@@ -263,7 +261,7 @@ def make_acrylic_files():
     opening = stadium_path(MIR_X0, MIR_X1, MIR_H)
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{vw}mm" height="{vh}mm" viewBox="{-vw / 2} {-vh / 2} {vw} {vh}">
 <!-- MADO M3 no-display : front view, 1:1 mm. Print goes on the BACK face (mirror when printing). -->
-<g id="PRINT_SMOKE"><path d="{outline} {opening}" fill="#000000" fill-opacity="0.80" fill-rule="evenodd"/></g>
+<g id="PRINT_BLACK"><path d="{outline} {opening}" fill="#000000" fill-rule="evenodd"/></g>
 <g id="CUT"><path d="{outline}" fill="none" stroke="#ff0000" stroke-width="0.1"/></g>
 </svg>
 '''
@@ -272,18 +270,11 @@ def make_acrylic_files():
     import cairosvg
     cairosvg.svg2pdf(bytestring=svg.encode(), write_to=os.path.join(d, "MADO_acrylic_print_front_view.pdf"))
     # 裏刷り用(左右反転済み)
-    svg_m = svg.replace('<g id="PRINT_SMOKE">', '<g id="PRINT_SMOKE" transform="scale(-1,1)">').replace(
+    svg_m = svg.replace('<g id="PRINT_BLACK">', '<g id="PRINT_BLACK" transform="scale(-1,1)">').replace(
         "front view, 1:1 mm. Print goes on the BACK face (mirror when printing).",
         "ALREADY MIRRORED for printing on the back face, 1:1 mm.")
     open(os.path.join(d, "MADO_acrylic_print_mirrored_for_back.svg"), "w").write(svg_m)
     cairosvg.svg2pdf(bytestring=svg_m.encode(), write_to=os.path.join(d, "MADO_acrylic_print_mirrored_for_back.pdf"))
-    # ミラーフィルム型紙
-    fw, fh = (MIR_X1 - MIR_X0) + 2 * m, MIR_H + 2 * m
-    svg_f = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{fw + 20}mm" height="{fh + 20}mm" viewBox="{-fw / 2 - 10} {-fh / 2 - 10} {fw + 20} {fh + 20}">
-<path d="{stadium_path(-fw / 2, fw / 2, fh)}" fill="none" stroke="#000" stroke-width="0.1"/></svg>
-'''
-    open(os.path.join(d, "MADO_mirror_film_template.svg"), "w").write(svg_f)
-    cairosvg.svg2pdf(bytestring=svg_f.encode(), write_to=os.path.join(d, "MADO_mirror_film_template.pdf"))
 
 
 def build_all():
@@ -320,7 +311,7 @@ def main():
     export(p["skin_rear"].translate((0, 0, -ZS)), "skin_split", "MADO_S12_skin_rear_white")  # 割り面が下
     export(p["chassis"].translate((0, 0, -RING_T)), "common", "MADO_P02_chassis_black")
     export(p["hc_black"].translate((0, 0, -zh)), "common", "MADO_P03_honeycomb_left_black")
-    export(p["hc_grey"].translate((0, 0, -zh)), "common", "MADO_P04_honeycomb_right_lightgrey")
+    export(p["hc_grey"].translate((0, 0, -zh)), "common", "MADO_P04_honeycomb_right_black")
     export(flip(p["cover"], D), "common", "MADO_P05_back_cover_darkgrey")                  # 外面が下
     export(p["neck"].translate((0, 0, -FOOT_T)), "common", "MADO_P06_neck_black")
     export(p["foot"], "common", "MADO_P07_foot_black")
