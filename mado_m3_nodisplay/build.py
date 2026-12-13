@@ -1,10 +1,11 @@
-"""MADO M3 (長円ミラー) ディスプレイ無し版 v5 — アクリルを裏から入れて前の縁で押さえる
+"""MADO M3 (長円ミラー) ディスプレイ無し版 v6 — アクリル裏入れ / シャーシは低い板1枚
 
-    python build.py   →  v5/print, v5/acrylic
+    python build.py   →  v6/print, v6/acrylic
 
 作図座標(ローカル): X=横幅(正面から見て右が+), Y=高さ(-Yが底), Z=奥行き(Z=0が前面, Z=D が背面)
 ※ 左手系になるので、最後に全部品を X 反転して実物の向きにしている。
-構成: 外装前(白, 前の縁つき) / 外装後(白) / シャーシ(黒, ねじ柱・スタンド受けつき) / 裏ぶた。
+構成: 外装前(白, 前の縁つき, 浅い) / 外装後(白, ねじ柱・スタンド受け・留め耳つき) / シャーシ(黒, 低い板) / 裏ぶた。
+外装後は内側の耳4か所を M2.5 でシャーシに留め、裏ぶたは外装後の柱に M2.5 で留める。
 アクリル→ハニカム→シャーシの順に裏から入れ、シャーシを M2 ねじ6本で外装前に留める。テープ不要。
 """
 import math
@@ -13,7 +14,7 @@ import os
 import cadquery as cq
 import ezdxf
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v5")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v6")
 
 # ───────── パラメータ [mm] ─────────
 W, H, D = 110.0, 48.0, 40.0      # 外形 (v4: 幅 130→110, 高さ 48)
@@ -31,7 +32,9 @@ FRAME_T = 2.0
 COVER_T, COVER_OFF = 3.0, 6.5
 COL_OFF, COL_D, COL_Z0 = 9.7, 5.2, RING_T + 3.3            # ふた用の柱 (壁から45°で生やす)
 PILOT_M25, PILOT_M2, CLR_M25 = 2.1, 1.6, 2.9
-ZS = D - BACK_R - 2.0                             # 外装の分割位置 (丸みの2mm手前)
+ZS = 16.0                                         # 外装の分割位置 (前から16mm。背の高い物は全部 外装後 側に付ける)
+LUGS = [(-6.0, 1), (6.0, 1), (-20.0, -1), (20.0, -1)]   # 外装後→シャーシの留め耳 (x, 上=1/下=-1)
+LUG_IN, LUG_W, LUG_T = 9.0, 8.0, 3.0              # ねじ中心の外面からの距離 / 耳の幅 / 厚み
 LED_X = W / 2 - 3.2
 
 # 透明→黒のつなぎ目: 六角の網点 (黒地に透明の六角の抜き。右へ行くほど小さくなる)
@@ -59,7 +62,7 @@ TILT = 10.0
 FOOT_W, FOOT_D, FOOT_T = 66.0, 44.0, 4.0
 NECK_W, NECK_D, NECK_H = 34.0, 22.0, 6.5
 STAND_SCREW_X = 8.0
-PAD_T = 6.0
+PAD_T = 4.0
 
 
 def slot(w, h, z=0.0):
@@ -127,17 +130,23 @@ def make_skin():
     b = b.cut(notches(PILOT_M2 / 2, 7.0).translate((0, 0, RING_T - 7.0)))
     b = b.cut(notches(2.2, FRAME_T + 4.0).translate((0, 0, RING_T)))           # ねじ頭の逃げ
     xw = COL_OFF - WALL
-    for x, y, ang in col_positions():                       # 外装後のねじ通し (シャーシの柱と裏ぶたで挟まれる)
+    for x, y, ang in col_positions():                       # 裏ぶたねじ M2.5 の柱 (外装後の内壁, 割り面から立つ)
         h = D - COVER_T - ZS
         col = cq.Workplane("XY").workplane(offset=ZS).circle(COL_D / 2).extrude(h)
         rib = cq.Workplane("XY").workplane(offset=ZS).center((xw + 1.2) / 2, 0).rect(xw + 1.2, 2.6).extrude(h)
         b = b.union(col.union(rib).rotate((0, 0, 0), (0, 0, 1), ang).translate((x, y, 0)))
-        b = b.cut(cq.Workplane("XY").workplane(offset=ZS).center(x, y).circle(CLR_M25 / 2).extrude(h))
+        b = b.cut(cq.Workplane("XY").workplane(offset=D - COVER_T - 12).center(x, y).circle(PILOT_M25 / 2).extrude(12))
+    for x, sy in LUGS:                                      # 留め耳 (割り面=印刷の底面から立つ)
+        y0, y1 = H / 2 - WALL + 0.2, H / 2 - LUG_IN - 3.2
+        b = b.union(cq.Workplane("XY").workplane(offset=ZS).center(x, sy * (y0 + y1) / 2).rect(LUG_W, y0 - y1).extrude(LUG_T))
+        b = b.cut(cq.Workplane("XY").workplane(offset=ZS).center(x, sy * (H / 2 - LUG_IN)).circle(CLR_M25 / 2).extrude(LUG_T))
+    b = b.union(cq.Workplane("XY").workplane(offset=ZS)     # スタンドねじの受け (底の壁を厚くする)
+                .center(0, -H / 2 + WALL + PAD_T / 2 - 0.05).rect(26.0, PAD_T + 0.1).extrude(28 - ZS))
     b = b.intersect(outer_solid())
     # 撮影ランプ φ2.0 の導光穴 (裏から φ3 LED)
     b = b.cut(cq.Workplane("XY").center(LED_X, 0).circle(1.0).extrude(RING_T))
-    b = b.cut(cq.Workplane("XY").workplane(offset=RING_T).center(LED_X, 0).circle(1.7).extrude(7))
-    return b.cut(stand_cutters()[0])
+    b = b.cut(cq.Workplane("XY").workplane(offset=RING_T).center(LED_X, 0).circle(1.7).extrude(6))
+    return b.cut(stand_cutters()[1])
 
 
 def split_skin(skin):
@@ -161,24 +170,17 @@ def make_chassis():
     f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(LED_X + 2, 0).rect(8.8, 5.0).extrude(FRAME_T))
     f = f.cut(notches(1.2, FRAME_T).translate((0, 0, z0)))    # 外装前に留める M2 の通し穴
     zt = z0 + FRAME_T
-    for x, y, _ in col_positions():                           # 裏ぶたねじ M2.5 の柱 (外装後を挟む)
-        hc = ZS - 0.3 - zt
-        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(COL_D / 2).extrude(hc))
-        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(COL_D / 2 + 1.2).extrude(1.2, taper=45))
-        f = f.cut(cq.Workplane("XY").workplane(offset=zt + hc - 9).center(x, y).circle(PILOT_M25 / 2).extrude(9))
-    # スタンドねじの受け (底の壁の内側に沿う)
-    f = f.union(cq.Workplane("XY").workplane(offset=zt)
-                .center(0, -H / 2 + WALL + 0.1 + PAD_T / 2).rect(26.0, PAD_T).extrude(28 - zt))
+    for x, sy in LUGS:                                        # 外装後の耳を受ける低いボス (M2.5)
+        y = sy * (H / 2 - LUG_IN)
+        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(3.0).extrude(ZS - 0.1 - zt))
+        f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(x, y).circle(PILOT_M25 / 2).extrude(ZS - z0))
     for dx, dy in CAM_HOLES:
         f = f.union(cq.Workplane("XY").workplane(offset=zt).center(CAM_X + dx, CAM_Y + dy).circle(2.4).extrude(CAM_STANDOFF))
     for dx, dy in CAM_HOLES:
         f = f.cut(cq.Workplane("XY").workplane(offset=zt + CAM_STANDOFF - 6).center(CAM_X + dx, CAM_Y + dy)
                   .circle(PILOT_M2 / 2).extrude(6))
     f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(CAM_X, CAM_Y).circle(LENS_HOLE / 2).extrude(FRAME_T + CAM_STANDOFF))
-    for x, y in POSTS:                                       # 裏ぶたに当たる突っ張り柱 (根元は円すい)
-        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(POST_R).extrude(D - COVER_T - 0.2 - zt))
-        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(POST_R + 0.3).extrude(0.3, taper=45))
-    return f.cut(stand_cutters()[1])
+    return f
 
 
 def make_honeycomb(side):
