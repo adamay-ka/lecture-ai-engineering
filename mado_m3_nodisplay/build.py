@@ -34,6 +34,10 @@ LED_X = W / 2 - 3.6
 
 MIR_X0, MIR_X1, MIR_H = -ACR_W / 2 + 2.5, -2.0, ACR_H - 5.0     # 黒印刷の抜き (=透明のカメラ窓)
 CAM_X, CAM_Y = (MIR_X0 + MIR_X1) / 2, 0.0
+# 透明→黒のつなぎ目: 六角の網点 (黒地に透明の六角の抜き。右へ行くほど小さくなる)
+CLEAR_BORDER = 2.5                 # 透明部のまわりに残す黒枠
+TR_X0, TR_X1 = -14.0, 4.0          # つなぎ目の範囲 (X0 より左は全面透明, X1 で真っ黒)
+TR_PITCH, TR_MIN, TR_MAX = 2.4, 0.15, 0.88   # 網点のピッチ / 抜きの最小・最大比率 (黒線の最小幅 約0.29mm)
 LENS_HOLE = 15.0
 CAM_LENS_H = 14.0     # ★基板表面→レンズ先端。実物を測って合わせる
 CAM_STANDOFF = max(2.0, (ACR_RECESS + ACR_T + 0.6) + CAM_LENS_H - (RING_T + FRAME_T))
@@ -232,6 +236,50 @@ def dxf_stadium(msp, x0, x1, h, layer, y=0.0):
     msp.add_arc((x0 + r, y), r, 90, 270, dxfattribs={"layer": layer})
 
 
+def clear_hexes():
+    """つなぎ目の六角抜き [(x, y, 対辺寸法)]。頂点が上を向く六角。"""
+    out = []
+    dy = TR_PITCH * math.sqrt(3) / 2
+    nj = int(ACR_H / 2 / dy) + 2
+    for j in range(-nj, nj + 1):
+        i0 = int((TR_X0 - 2 * TR_PITCH) / TR_PITCH) - 1
+        for i in range(i0, int(TR_X1 / TR_PITCH) + 2):
+            x = i * TR_PITCH + (TR_PITCH / 2 if j % 2 else 0)
+            sc = min(TR_MAX, (TR_X1 - x) / (TR_X1 - TR_X0))
+            if x >= TR_X0 - TR_PITCH / 2 and sc >= TR_MIN:
+                out.append((x, j * dy, TR_PITCH * sc))
+    return out
+
+
+def print_shapes():
+    """(アクリル外形, 透明部, 黒印刷部) を shapely で返す。表から見た図, Y上向き。"""
+    from shapely.geometry import LineString, Polygon, box
+    from shapely.ops import unary_union
+
+    def st(inset):
+        r = ACR_H / 2 - inset
+        cx = ACR_W / 2 - ACR_H / 2
+        return LineString([(-cx, 0), (cx, 0)]).buffer(r, quad_segs=64)
+    hexes = []
+    for x, y, af in clear_hexes():
+        rr = af / math.sqrt(3)
+        hexes.append(Polygon([(x + rr * math.cos(math.radians(30 + 60 * k)),
+                               y + rr * math.sin(math.radians(30 + 60 * k))) for k in range(6)]))
+    clear = unary_union([box(-ACR_W, -ACR_H, TR_X0, ACR_H)] + hexes).intersection(st(CLEAR_BORDER))
+    outline = st(0)
+    return outline, clear, outline.difference(clear)
+
+
+def _svg_path(geom):
+    polys = getattr(geom, "geoms", [geom])
+    d = []
+    for p in polys:
+        for ring in [p.exterior] + list(p.interiors):
+            pts = list(ring.coords)
+            d.append("M" + " L".join(f"{x:.3f},{-y:.3f}" for x, y in pts[:-1]) + " Z")
+    return " ".join(d)
+
+
 def make_acrylic_files():
     d = os.path.join(OUT, "acrylic")
     os.makedirs(d, exist_ok=True)
@@ -252,16 +300,18 @@ def make_acrylic_files():
     doc.layers.add("CUT", color=1)
     doc.layers.add("PRINT_BLACK_OPENING", color=5)
     dxf_stadium(msp, -aw / 2, aw / 2, ah, "CUT")
-    dxf_stadium(msp, MIR_X0, MIR_X1, MIR_H, "PRINT_BLACK_OPENING")
+    _, clear, black = print_shapes()
+    for p in getattr(clear, "geoms", [clear]):
+        for ring in [p.exterior] + list(p.interiors):
+            msp.add_lwpolyline(list(ring.coords)[:-1], close=True, dxfattribs={"layer": "PRINT_BLACK_OPENING"})
     doc.saveas(os.path.join(d, "MADO_acrylic_cut_and_print_layout.dxf"))
     # --- SVG / PDF (印刷入稿用。表から見た図) ---
     pad = 10
     vw, vh = aw + 2 * pad, ah + 2 * pad
     outline = stadium_path(-aw / 2, aw / 2, ah)
-    opening = stadium_path(MIR_X0, MIR_X1, MIR_H)
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{vw}mm" height="{vh}mm" viewBox="{-vw / 2} {-vh / 2} {vw} {vh}">
 <!-- MADO M3 no-display : front view, 1:1 mm. Print goes on the BACK face (mirror when printing). -->
-<g id="PRINT_BLACK"><path d="{outline} {opening}" fill="#000000" fill-rule="evenodd"/></g>
+<g id="PRINT_BLACK"><path d="{_svg_path(black)}" fill="#000000" fill-rule="evenodd"/></g>
 <g id="CUT"><path d="{outline}" fill="none" stroke="#ff0000" stroke-width="0.1"/></g>
 </svg>
 '''
@@ -326,7 +376,7 @@ def main():
                 v = loc[names[i]].intersect(loc[names[j]]).val().Volume()
                 if v > 0.01:
                     print(f"  !! interference {names[i]} x {names[j]}: {v:.2f} mm3")
-    print(f"acrylic {ACR_W:.1f} x {ACR_H:.1f}  mirror opening x {MIR_X0:.2f}..{MIR_X1:.2f} h {MIR_H:.1f}  "
+    print(f"acrylic {ACR_W:.1f} x {ACR_H:.1f}  clear to x {TR_X0}, black from x {TR_X1}  "
           f"CAM_STANDOFF {CAM_STANDOFF:.1f}  ZS {ZS}")
     make_acrylic_files()
 

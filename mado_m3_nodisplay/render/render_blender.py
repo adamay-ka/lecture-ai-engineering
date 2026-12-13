@@ -51,7 +51,7 @@ def cam(name, loc, lens, f=2.8, target=(0,0,0.034)):
     o=bpy.data.objects.new(name,c); o.location=loc; sc.collection.objects.link(o)
     d=Vector(target)-Vector(loc); o.rotation_euler=d.to_track_quat('-Z','Y').to_euler(); c.dof.focus_distance=d.length-0.02
     return o
-cams={'front':cam('front',(0,0.42,0.065),70,f=11,target=(0,0,0.034)),'threequarter':cam('tq',(-0.27,0.34,0.13),70,f=8),'back':cam('bk',(0.25,-0.33,0.14),70,f=8),'side':cam('sd',(0.33,0.17,0.11),85,f=8)}
+cams={'front':cam('front',(0,0.42,0.065),70,f=11,target=(0,0,0.034)),'threequarter':cam('tq',(-0.27,0.34,0.13),70,f=8),'back':cam('bk',(0.25,-0.33,0.14),70,f=8),'close':cam('cl',(-0.09,0.21,0.085),90,f=8,target=(-0.008,0,0.036))}
 sc.render.engine='CYCLES'; sc.cycles.samples=SAMPLES; sc.cycles.use_denoising=True; sc.cycles.device='CPU'
 sc.cycles.max_bounces=12; sc.cycles.transparent_max_bounces=16; sc.cycles.transmission_bounces=12
 sc.render.resolution_x=1280; sc.render.resolution_y=960; sc.render.image_settings.file_format='PNG'

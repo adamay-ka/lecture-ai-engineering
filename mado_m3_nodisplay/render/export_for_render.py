@@ -3,9 +3,14 @@ import build as B, cadquery as cq
 O='/tmp/claude-0/s/175544147194/scratchpad/rd/'
 p=B.build_all()
 zb=B.ACR_RECESS+B.ACR_T
-mw=B.MIR_X1-B.MIR_X0
-opening=cq.Workplane("XY").workplane(offset=zb).center((B.MIR_X0+B.MIR_X1)/2,0).slot2D(mw,B.MIR_H).extrude(0.03)
-p['blackprint']=B.slot(B.ACR_W,B.ACR_H,zb).extrude(0.03).cut(opening).mirror("YZ")
+from collections import defaultdict
+g=defaultdict(list)
+for x,y,af in B.clear_hexes(): g[round(af,4)].append((y,-x))
+clear=cq.Workplane("XY").workplane(offset=zb).center(B.TR_X0-100,0).rect(200,200).extrude(0.03)
+for af,pts in g.items():
+    clear=clear.union(cq.Workplane("XY").workplane(offset=zb).pushPoints(pts).polygon(6,af/0.8660254).extrude(0.03).rotate((0,0,0),(0,0,1),90))
+clear=clear.intersect(B.slot(B.ACR_W-2*B.CLEAR_BORDER,B.ACR_H-2*B.CLEAR_BORDER,zb).extrude(0.03))
+p['blackprint']=B.slot(B.ACR_W,B.ACR_H,zb).extrude(0.03).cut(clear).mirror("YZ")
 zc=B.RING_T+B.FRAME_T+B.CAM_STANDOFF
 p['camboard']=cq.Workplane("XY").workplane(offset=zc).center(B.CAM_X,B.CAM_Y+2.5).rect(25,24).extrude(1.6).mirror("YZ")
 lens=cq.Workplane("XY").workplane(offset=zb+0.8).center(B.CAM_X,B.CAM_Y).circle(6.5).extrude(zc-zb-0.8)
