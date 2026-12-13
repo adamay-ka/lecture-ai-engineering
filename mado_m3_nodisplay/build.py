@@ -23,11 +23,11 @@ BACK_R = 8.0                      # 背面の丸み
 FRONT_CH = 1.0
 ACR_T, ACR_CLR, ACR_RECESS = 3.0, 0.15, 0.6
 ACR_W, ACR_H = W - 2 * BEZEL - 2 * ACR_CLR, H - 2 * BEZEL - 2 * ACR_CLR      # 117.7 x 51.7
-HC_T = 2.0
+HC_T = 5.0                        # 立体ハニカムの厚み
 RING_T = ACR_RECESS + ACR_T + 0.1 + HC_T          # 前リングの厚み = シャーシの当たり面 (5.7)
 FRAME_T = 2.0
 COVER_T, COVER_OFF = 3.0, 6.5
-COL_OFF, COL_D, COL_Z0 = 9.7, 5.2, 9.0            # ふた用の柱 (壁から45°で生やす)
+COL_OFF, COL_D, COL_Z0 = 9.7, 5.2, RING_T + 3.3            # ふた用の柱 (壁から45°で生やす)
 PILOT_M25, PILOT_M2, CLR_M25 = 2.1, 1.6, 2.9
 ZS = D - BACK_R - 2.0                             # 外装の分割位置 (丸みの2mm手前)
 LED_X = W / 2 - 3.6
@@ -49,6 +49,7 @@ POSTS = [(-44.5, 0.0), (44.5, 0.0), (-2.0, 15.2), (-2.0, -15.2), (14.0, 15.2), (
 POST_R = 2.0
 
 HEX_AF, HEX_WALL, HC_BORDER, HC_CLR = 7.0, 1.2, 2.5, 0.1
+HC_POCKET, HC_TAPER = 4.0, 20.0     # 六角のくぼみの深さ / 壁の傾き。表と裏から互い違いに彫り、重なった所だけ貫通する
 XIAO_W, XIAO_T = 17.8, 1.2
 USB_X = W / 2 - 21.0
 GROVE_W, GROVE_H, GROVE_X, GROVE_Y = 35.0, 25.0, 6.5, 0.0
@@ -149,6 +150,8 @@ def make_chassis():
 
 
 def make_honeycomb(side):
+    """立体ハニカム: 表から六角すい台のくぼみ、裏から半ピッチずらした同じくぼみ。
+    2つが重なった所だけが貫通し、1つのセルの奥に3つのひし形の穴が見える。"""
     w, h = ACR_W - 2 * HC_CLR, ACR_H - 2 * HC_CLR
     half = cq.Workplane("XY").center(side * 50, 0).rect(100 - 0.3, 100).extrude(HC_T)
     plate = slot(w, h).extrude(HC_T).intersect(half)
@@ -156,15 +159,20 @@ def make_honeycomb(side):
              .intersect(cq.Workplane("XY").center(side * 50, 0).rect(100 - 2 * 2.0, 100).extrude(HC_T)))
     pitch = HEX_AF + HEX_WALL
     dx, dy = pitch, pitch * math.sqrt(3) / 2
-    pts = []
-    for j in range(-5, 6):
-        for i in range(-9, 10):
-            x = i * dx + (dx / 2 if j % 2 else 0)
-            if side * x > -pitch:
-                pts.append((x, j * dy))
-    hexes = (cq.Workplane("XY").pushPoints([(y, -x) for x, y in pts])
-             .polygon(6, HEX_AF / math.cos(math.radians(30))).extrude(HC_T).rotate((0, 0, 0), (0, 0, 1), 90))
-    cutter = hexes.intersect(inner)
+
+    def pockets(oy):
+        pts = []
+        for j in range(-6, 7):
+            for i in range(-9, 10):
+                x = i * dx + (dx / 2 if j % 2 else 0)
+                if side * x > -pitch:
+                    pts.append((x, j * dy + oy))
+        return (cq.Workplane("XY").pushPoints([(y, -x) for x, y in pts])
+                .polygon(6, HEX_AF / math.cos(math.radians(30))).extrude(HC_POCKET, taper=HC_TAPER)
+                .rotate((0, 0, 0), (0, 0, 1), 90))
+    front = pockets(0.0)
+    back = pockets(pitch / math.sqrt(3)).mirror("XY").translate((0, 0, HC_T))
+    cutter = front.union(back).intersect(inner)
     if side < 0:
         cutter = cutter.cut(cq.Workplane("XY").center(CAM_X, CAM_Y).circle(LENS_HOLE / 2 + 2).extrude(HC_T))
         cutter = cutter.union(cq.Workplane("XY").center(CAM_X, CAM_Y).circle(LENS_HOLE / 2).extrude(HC_T))
