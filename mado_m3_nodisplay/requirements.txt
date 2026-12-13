@@ -1,0 +1,6 @@
+cadquery==2.8.0
+ezdxf==1.4.5
+CairoSVG==2.9.1
+shapely==2.2.0
+trimesh==5.2.4
+bpy==5.3.1

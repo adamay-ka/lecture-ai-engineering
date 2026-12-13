@@ -1,6 +1,7 @@
-import sys; sys.path.insert(0,'.')
+import os, sys
+HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,os.path.dirname(HERE))
 import build as B, cadquery as cq
-O='/tmp/claude-0/s/175544147194/scratchpad/rd/'
+O=os.path.join(HERE,'_stl')+os.sep; os.makedirs(O,exist_ok=True)
 p=B.build_all()
 zb=B.ACR_RECESS+B.ACR_T
 from collections import defaultdict
