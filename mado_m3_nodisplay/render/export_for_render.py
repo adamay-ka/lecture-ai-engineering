@@ -5,8 +5,8 @@ p=B.build_all()
 zb=B.ACR_RECESS+B.ACR_T
 from collections import defaultdict
 g=defaultdict(list)
-for x,y,af in B.clear_hexes(): g[round(af,4)].append((y,-x))
-clear=cq.Workplane("XY").workplane(offset=zb).center(B.TR_X0-100,0).rect(200,200).extrude(0.03)
+for x,y,af,_ in B.clear_hexes(): g[round(af,4)].append((y,-x))
+clear=cq.Workplane("XY").workplane(offset=zb).center(B.TR_X0-B.TR_PITCH/2+0.002-100,0).rect(200,200).extrude(0.03)
 for af,pts in g.items():
     clear=clear.union(cq.Workplane("XY").workplane(offset=zb).pushPoints(pts).polygon(6,af/0.8660254).extrude(0.03).rotate((0,0,0),(0,0,1),90))
 clear=clear.intersect(B.slot(B.ACR_W-2*B.CLEAR_BORDER,B.ACR_H-2*B.CLEAR_BORDER,zb).extrude(0.03))
