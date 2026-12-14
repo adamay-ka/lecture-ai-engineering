@@ -1,6 +1,6 @@
 """MADO M3 (長円ミラー) ディスプレイ無し版 v6 — アクリル裏入れ / シャーシは低い板1枚
 
-    python build.py   →  v6/print, v6/acrylic
+    python build.py   →  v7/print, v7/acrylic
 
 作図座標(ローカル): X=横幅(正面から見て右が+), Y=高さ(-Yが底), Z=奥行き(Z=0が前面, Z=D が背面)
 ※ 左手系になるので、最後に全部品を X 反転して実物の向きにしている。
@@ -14,13 +14,13 @@ import os
 import cadquery as cq
 import ezdxf
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v6")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v7")
 
 # ───────── パラメータ [mm] ─────────
-W, H, D = 110.0, 48.0, 40.0      # 外形 (v4: 幅 130→110, 高さ 48)
+W, H, D = 84.0, 40.0, 38.0       # 外形 (v7: 110x48x40 → 84x40x38)
 WALL = 2.4
 BEZEL = 6.0                       # 見える縁の幅
-BACK_R = 8.0                      # 背面の丸み
+BACK_R = 6.0                      # 背面の丸み
 FRONT_CH = 1.0
 ACR_T, ACR_CLR, ACR_RECESS = 3.0, 0.15, 1.4      # ACR_RECESS = 前の縁(リップ)の厚み
 LIP = 1.2                         # 縁がアクリルにかぶる幅 (ポケットは窓より片側 LIP 大きい)
@@ -29,23 +29,23 @@ SCR_IN, LOBE_R, NOTCH_R = 4.1, 1.3, 1.5          # シャーシ留め M2: 外面
 HC_T = 5.0                        # 立体ハニカムの厚み
 RING_T = ACR_RECESS + ACR_T + 0.1 + HC_T          # 前リングの厚み = シャーシの当たり面 (5.7)
 FRAME_T = 2.0
-COVER_T, COVER_OFF = 3.0, 6.5
+COVER_T, COVER_OFF = 3.0, 5.0
 COL_OFF, COL_D, COL_Z0 = 9.7, 5.2, RING_T + 3.3            # ふた用の柱 (壁から45°で生やす)
 PILOT_M25, PILOT_M2, CLR_M25 = 2.1, 1.6, 2.9
 ZS = 16.0                                         # 外装の分割位置 (前から16mm。背の高い物は全部 外装後 側に付ける)
-LUGS = [(-6.0, 1), (6.0, 1), (-20.0, -1), (20.0, -1)]   # 外装後→シャーシの留め耳 (x, 上=1/下=-1)
-LUG_IN, LUG_W, LUG_T = 9.0, 8.0, 3.0              # ねじ中心の外面からの距離 / 耳の幅 / 厚み
+LUGS = [(1.0, 1), (17.5, 1), (-17.5, -1), (17.5, -1)]   # 外装後→シャーシの留め耳 (x, 上=1/下=-1)
+LUG_IN, LUG_W, LUG_T = 7.5, 8.0, 2.5              # ねじ中心の外面からの距離 / 耳の幅 / 厚み
 LED_X = W / 2 - 3.2
 
 # 透明→黒のつなぎ目: 六角の網点 (黒地に透明の六角の抜き。右へ行くほど小さくなる)
 # 抜きはすべて閉じた六角。透明部の右端も六角の辺に沿ったギザギザで終わる。
 CLEAR_BORDER = 2.5 + LIP                 # 透明部のまわりに残す黒枠
-TR_ROWS = 7                        # 中心から上下それぞれの段数 (最上段の頂点が黒枠にちょうど接する)
+TR_ROWS = 5                        # 中心から上下それぞれの段数 (最上段の頂点が黒枠にちょうど接する)
 TR_PITCH = (ACR_H / 2 - CLEAR_BORDER) / (TR_ROWS * math.sqrt(3) / 2 + 1 / math.sqrt(3))
-TR_X0 = round(-8.0 / TR_PITCH) * TR_PITCH      # ここまで全面透明 (網点の格子に合わせる)
-TR_X1 = TR_X0 + 16.0               # ここで真っ黒
+TR_X0 = round(0.0 / TR_PITCH) * TR_PITCH      # ここまで全面透明 (網点の格子に合わせる)
+TR_X1 = TR_X0 + 12.0               # ここで真っ黒
 TR_MIN, TR_MAX = 0.15, 0.74        # 抜きの最小・最大比率 (黒線の最小幅 約0.3mm)
-CAM_X, CAM_Y = -24.0, 0.0          # レンズ中心 (左の柱を避けて透明部の中央よりやや右)
+CAM_X, CAM_Y = -16.0, 0.0          # レンズ中心 (左の柱を避けて透明部の中央よりやや右)
 LENS_HOLE = 15.0
 CAM_LENS_H = 14.0     # ★基板表面→レンズ先端。実物を測って合わせる
 CAM_STANDOFF = max(2.0, (ACR_RECESS + ACR_T + 0.6) + CAM_LENS_H - (RING_T + FRAME_T))
@@ -56,11 +56,11 @@ POST_R = 2.0
 HEX_AF, HEX_WALL, HC_BORDER, HC_CLR = 7.0, 1.2, 2.5 + LIP, 0.1
 HC_POCKET, HC_TAPER = 4.0, 20.0     # 六角のくぼみの深さ / 壁の傾き。表と裏から互い違いに彫り、重なった所だけ貫通する
 XIAO_W, XIAO_T = 17.8, 1.2
-USB_X = W / 2 - 21.0
-GROVE_W, GROVE_H, GROVE_X, GROVE_Y = 35.0, 25.0, 6.5, 0.0
+USB_X = 24.0
+GROVE_W, GROVE_H, GROVE_X, GROVE_Y = 35.0, 25.0, -1.5, 0.0
 TILT = 10.0
-FOOT_W, FOOT_D, FOOT_T = 66.0, 44.0, 4.0
-NECK_W, NECK_D, NECK_H = 34.0, 22.0, 6.5
+FOOT_W, FOOT_D, FOOT_T = 54.0, 38.0, 4.0
+NECK_W, NECK_D, NECK_H = 30.0, 20.0, 6.5
 STAND_SCREW_X = 8.0
 PAD_T = 4.0
 
@@ -74,10 +74,8 @@ def stad(off, z=0.0):
 
 
 def col_positions():
-    r = H / 2 - COL_OFF
-    cx = (W - H) / 2
-    k = math.sqrt(0.5)
-    return [(sx * (cx + r * k), sy * r * k, math.degrees(math.atan2(sy, sx))) for sx in (-1, 1) for sy in (-1, 1)]
+    """裏ぶたねじの柱: 両端の中央に1本ずつ (x, y, 壁の向き[deg])"""
+    return [(sx * (W / 2 - COL_OFF), 0.0, 0.0 if sx > 0 else 180.0) for sx in (-1, 1)]
 
 
 def clamp_positions():
@@ -137,7 +135,7 @@ def make_skin():
         b = b.union(col.union(rib).rotate((0, 0, 0), (0, 0, 1), ang).translate((x, y, 0)))
         b = b.cut(cq.Workplane("XY").workplane(offset=D - COVER_T - 12).center(x, y).circle(PILOT_M25 / 2).extrude(12))
     for x, sy in LUGS:                                      # 留め耳 (割り面=印刷の底面から立つ)
-        y0, y1 = H / 2 - WALL + 0.2, H / 2 - LUG_IN - 3.2
+        y0, y1 = H / 2 - WALL + 0.2, H / 2 - LUG_IN - 2.6
         b = b.union(cq.Workplane("XY").workplane(offset=ZS).center(x, sy * (y0 + y1) / 2).rect(LUG_W, y0 - y1).extrude(LUG_T))
         b = b.cut(cq.Workplane("XY").workplane(offset=ZS).center(x, sy * (H / 2 - LUG_IN)).circle(CLR_M25 / 2).extrude(LUG_T))
     b = b.union(cq.Workplane("XY").workplane(offset=ZS)     # スタンドねじの受け (底の壁を厚くする)
@@ -369,6 +367,17 @@ def make_acrylic_files():
     cairosvg.svg2pdf(bytestring=svg_m.encode(), write_to=os.path.join(d, "MADO_acrylic_print_mirrored_for_back.pdf"))
 
 
+def dummies():
+    """基板のダミー (干渉チェック用, 公称寸法)"""
+    zc = RING_T + FRAME_T + CAM_STANDOFF
+    z0 = D - COVER_T
+    px = USB_X - 2.2
+    box = lambda x0, x1, y0, y1, za, zb: cq.Workplane("XY").workplane(offset=za).center((x0 + x1) / 2, (y0 + y1) / 2).rect(x1 - x0, y1 - y0).extrude(zb - za)
+    return {"d_camera": box(CAM_X - 12.5, CAM_X + 12.5, CAM_Y - 9.5, CAM_Y + 14.5, zc, zc + 1.6 + 3.0),      # 基板 + 裏のコネクタ
+            "d_grove": box(GROVE_X - 17.5, GROVE_X + 17.5, GROVE_Y - 12.5, GROVE_Y + 12.5, z0 - 1.6 - 3.5, z0),
+            "d_xiao": box(px - 0.6, px + 0.6, -8.9, 8.9, z0 - 21.0, z0).union(box(px, px + 3.4, -7.9, 7.9, z0 - 21.0, z0))}
+
+
 def build_all():
     """全部品を『実物の向き(X反転済み)・組立位置(ローカル座標)』で返す。neck/foot はワールド座標。"""
     neck, foot = make_stand()
@@ -377,6 +386,7 @@ def build_all():
     p = {"skin_front": front, "skin_rear": rear, "chassis": make_chassis(),
          "hc_black": make_honeycomb(-1).translate((0, 0, zh)), "hc_grey": make_honeycomb(1).translate((0, 0, zh)),
          "cover": make_cover(), "acrylic": acrylic_solid().translate((0, 0, ACR_RECESS))}
+    p.update(dummies())
     p = {k: v.mirror("YZ") for k, v in p.items()}
     p["neck"], p["foot"] = neck, foot
     return p
@@ -411,7 +421,7 @@ def main():
     loc = dict(p)
     loc["neck"], loc["foot"] = to_local(p["neck"]), to_local(p["foot"])
     for variant in (["skin_front", "skin_rear"],):
-        names = variant + ["chassis", "hc_black", "hc_grey", "cover", "acrylic", "neck", "foot"]
+        names = variant + ["chassis", "hc_black", "hc_grey", "cover", "acrylic", "neck", "foot", "d_camera", "d_grove", "d_xiao"]
         for i in range(len(names)):
             for j in range(i + 1, len(names)):
                 v = loc[names[i]].intersect(loc[names[j]]).val().Volume()
