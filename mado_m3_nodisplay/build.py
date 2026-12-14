@@ -1,6 +1,6 @@
 """MADO M3 (長円ミラー) ディスプレイ無し版 v6 — アクリル裏入れ / シャーシは低い板1枚
 
-    python build.py   →  v7/print, v7/acrylic
+    python build.py   →  v8/print, v8/acrylic
 
 作図座標(ローカル): X=横幅(正面から見て右が+), Y=高さ(-Yが底), Z=奥行き(Z=0が前面, Z=D が背面)
 ※ 左手系になるので、最後に全部品を X 反転して実物の向きにしている。
@@ -14,10 +14,10 @@ import os
 import cadquery as cq
 import ezdxf
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v7")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v8")
 
 # ───────── パラメータ [mm] ─────────
-W, H, D = 84.0, 40.0, 38.0       # 外形 (v7: 110x48x40 → 84x40x38)
+W, H, D = 88.0, 34.0, 38.0       # 外形 (v8: 高さ 40→34。Grove を寝かせる。幅は 84→88)
 WALL = 2.4
 BEZEL = 6.0                       # 見える縁の幅
 BACK_R = 6.0                      # 背面の丸み
@@ -33,19 +33,19 @@ COVER_T, COVER_OFF = 3.0, 5.0
 COL_OFF, COL_D, COL_Z0 = 9.7, 5.2, RING_T + 3.3            # ふた用の柱 (壁から45°で生やす)
 PILOT_M25, PILOT_M2, CLR_M25 = 2.1, 1.6, 2.9
 ZS = 16.0                                         # 外装の分割位置 (前から16mm。背の高い物は全部 外装後 側に付ける)
-LUGS = [(1.0, 1), (17.5, 1), (-17.5, -1), (17.5, -1)]   # 外装後→シャーシの留め耳 (x, 上=1/下=-1)
-LUG_IN, LUG_W, LUG_T = 7.5, 8.0, 2.5              # ねじ中心の外面からの距離 / 耳の幅 / 厚み
+LUG_ANG = 40.0                                    # 外装後→シャーシの留め耳: 両端の丸みの中、水平から±40°に計4か所
+LUG_IN, LUG_W, LUG_T = 7.5, 5.2, 2.5              # ねじ中心の外面からの距離 / 耳の幅 / 厚み
 LED_X = W / 2 - 3.2
 
 # 透明→黒のつなぎ目: 六角の網点 (黒地に透明の六角の抜き。右へ行くほど小さくなる)
 # 抜きはすべて閉じた六角。透明部の右端も六角の辺に沿ったギザギザで終わる。
 CLEAR_BORDER = 2.5 + LIP                 # 透明部のまわりに残す黒枠
-TR_ROWS = 5                        # 中心から上下それぞれの段数 (最上段の頂点が黒枠にちょうど接する)
+TR_ROWS = 4                        # 中心から上下それぞれの段数 (最上段の頂点が黒枠にちょうど接する)
 TR_PITCH = (ACR_H / 2 - CLEAR_BORDER) / (TR_ROWS * math.sqrt(3) / 2 + 1 / math.sqrt(3))
 TR_X0 = round(0.0 / TR_PITCH) * TR_PITCH      # ここまで全面透明 (網点の格子に合わせる)
 TR_X1 = TR_X0 + 12.0               # ここで真っ黒
 TR_MIN, TR_MAX = 0.15, 0.74        # 抜きの最小・最大比率 (黒線の最小幅 約0.3mm)
-CAM_X, CAM_Y = -16.0, 0.0          # レンズ中心 (左の柱を避けて透明部の中央よりやや右)
+CAM_X, CAM_Y = -17.5, -0.5          # レンズ中心 (左の柱を避けて透明部の中央よりやや右)
 LENS_HOLE = 15.0
 CAM_LENS_H = 14.0     # ★基板表面→レンズ先端。実物を測って合わせる
 CAM_STANDOFF = max(2.0, (ACR_RECESS + ACR_T + 0.6) + CAM_LENS_H - (RING_T + FRAME_T))
@@ -53,11 +53,12 @@ CAM_HOLES = [(-10.5, 0.0), (10.5, 0.0), (-10.5, 12.5), (10.5, 12.5)]
 POSTS = [(-44.5, 0.0), (44.5, 0.0), (-2.0, 15.2), (-2.0, -15.2), (14.0, 15.2), (14.0, -15.2)]   # シャーシ→裏ぶたの突っ張り柱
 POST_R = 2.0
 
-HEX_AF, HEX_WALL, HC_BORDER, HC_CLR = 7.0, 1.2, 2.5 + LIP, 0.1
+HEX_AF, HEX_WALL, HC_BORDER, HC_CLR = 6.0, 1.0, 2.5 + LIP, 0.1
 HC_POCKET, HC_TAPER = 4.0, 20.0     # 六角のくぼみの深さ / 壁の傾き。表と裏から互い違いに彫り、重なった所だけ貫通する
 XIAO_W, XIAO_T = 17.8, 1.2
-USB_X = 24.0
-GROVE_W, GROVE_H, GROVE_X, GROVE_Y = 35.0, 25.0, -1.5, 0.0
+XIAO_X, XIAO_Y = 14.0, 4.5         # XIAO も寝かせる (基板の中心。部品面が上)
+GROVE_W, GROVE_H, GROVE_X, GROVE_Y = 35.0, 25.0, 13.5, -5.0   # 寝かせて置く (35 が横, 25 が奥行き, 基板の中心)
+BOARD_T = 1.6
 TILT = 10.0
 FOOT_W, FOOT_D, FOOT_T = 54.0, 38.0, 4.0
 NECK_W, NECK_D, NECK_H = 30.0, 20.0, 6.5
@@ -76,6 +77,16 @@ def stad(off, z=0.0):
 def col_positions():
     """裏ぶたねじの柱: 両端の中央に1本ずつ (x, y, 壁の向き[deg])"""
     return [(sx * (W / 2 - COL_OFF), 0.0, 0.0 if sx > 0 else 180.0) for sx in (-1, 1)]
+
+
+def lug_positions():
+    """留め耳のねじ位置 (x, y, 外向きの角度[deg])"""
+    cx, r = (W - H) / 2, H / 2 - LUG_IN
+    out = []
+    for a in (LUG_ANG, -LUG_ANG, 180 - LUG_ANG, 180 + LUG_ANG):
+        c, sn = math.cos(math.radians(a)), math.sin(math.radians(a))
+        out.append(((cx if c > 0 else -cx) + r * c, r * sn, a))
+    return out
 
 
 def clamp_positions():
@@ -134,10 +145,11 @@ def make_skin():
         rib = cq.Workplane("XY").workplane(offset=ZS).center((xw + 1.2) / 2, 0).rect(xw + 1.2, 2.6).extrude(h)
         b = b.union(col.union(rib).rotate((0, 0, 0), (0, 0, 1), ang).translate((x, y, 0)))
         b = b.cut(cq.Workplane("XY").workplane(offset=D - COVER_T - 12).center(x, y).circle(PILOT_M25 / 2).extrude(12))
-    for x, sy in LUGS:                                      # 留め耳 (割り面=印刷の底面から立つ)
-        y0, y1 = H / 2 - WALL + 0.2, H / 2 - LUG_IN - 2.6
-        b = b.union(cq.Workplane("XY").workplane(offset=ZS).center(x, sy * (y0 + y1) / 2).rect(LUG_W, y0 - y1).extrude(LUG_T))
-        b = b.cut(cq.Workplane("XY").workplane(offset=ZS).center(x, sy * (H / 2 - LUG_IN)).circle(CLR_M25 / 2).extrude(LUG_T))
+    for x, y, ang in lug_positions():                       # 留め耳 (割り面=印刷の底面から立つ)
+        ln = LUG_IN - WALL + 0.4 + 2.4
+        tab = cq.Workplane("XY").workplane(offset=ZS).center(ln / 2 - 2.4, 0).rect(ln, LUG_W).extrude(LUG_T)
+        b = b.union(tab.rotate((0, 0, 0), (0, 0, 1), ang).translate((x, y, 0)))
+        b = b.cut(cq.Workplane("XY").workplane(offset=ZS).center(x, y).circle(CLR_M25 / 2).extrude(LUG_T))
     b = b.union(cq.Workplane("XY").workplane(offset=ZS)     # スタンドねじの受け (底の壁を厚くする)
                 .center(0, -H / 2 + WALL + PAD_T / 2 - 0.05).rect(26.0, PAD_T + 0.1).extrude(28 - ZS))
     b = b.intersect(outer_solid())
@@ -167,9 +179,10 @@ def make_chassis():
     f = stad(-WALL - 0.3, z0).extrude(FRAME_T)
     f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(LED_X + 2, 0).rect(8.8, 5.0).extrude(FRAME_T))
     f = f.cut(notches(1.2, FRAME_T).translate((0, 0, z0)))    # 外装前に留める M2 の通し穴
+    f = f.cut(cq.Workplane("XY").workplane(offset=z0)        # 寝かせた Grove 基板の先端の逃がし (黒印刷の裏で見えない)
+              .center(GROVE_X, GROVE_Y + 1.6).rect(GROVE_W + 1.2, BOARD_T + 4.6).extrude(FRAME_T))
     zt = z0 + FRAME_T
-    for x, sy in LUGS:                                        # 外装後の耳を受ける低いボス (M2.5)
-        y = sy * (H / 2 - LUG_IN)
+    for x, y, _ in lug_positions():                           # 外装後の耳を受ける低いボス (M2.5)
         f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(3.0).extrude(ZS - 0.1 - zt))
         f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(x, y).circle(PILOT_M25 / 2).extrude(ZS - z0))
     for dx, dy in CAM_HOLES:
@@ -181,33 +194,25 @@ def make_chassis():
     return f
 
 
-def make_honeycomb(side):
-    """立体ハニカム: 表から六角すい台のくぼみ、裏から半ピッチずらした同じくぼみ。
+def make_honeycomb():
+    """立体ハニカム (1部品): 表から六角すい台のくぼみ、裏から半ピッチずらした同じくぼみ。
     2つが重なった所だけが貫通し、1つのセルの奥に3つのひし形の穴が見える。"""
     w, h = ACR_W - 2 * HC_CLR, ACR_H - 2 * HC_CLR
-    half = cq.Workplane("XY").center(side * 50, 0).rect(100 - 0.3, 100).extrude(HC_T)
-    plate = slot(w, h).extrude(HC_T).intersect(half)
-    inner = (slot(w - 2 * HC_BORDER, h - 2 * HC_BORDER).extrude(HC_T)
-             .intersect(cq.Workplane("XY").center(side * 50, 0).rect(100 - 2 * 2.0, 100).extrude(HC_T)))
+    plate = slot(w, h).extrude(HC_T)
+    inner = slot(w - 2 * HC_BORDER, h - 2 * HC_BORDER).extrude(HC_T)
     pitch = HEX_AF + HEX_WALL
     dx, dy = pitch, pitch * math.sqrt(3) / 2
 
     def pockets(oy):
-        pts = []
-        for j in range(-6, 7):
-            for i in range(-9, 10):
-                x = i * dx + (dx / 2 if j % 2 else 0)
-                if side * x > -pitch:
-                    pts.append((x, j * dy + oy))
+        pts = [(i * dx + (dx / 2 if j % 2 else 0), j * dy + oy) for j in range(-5, 6) for i in range(-9, 10)]
         return (cq.Workplane("XY").pushPoints([(y, -x) for x, y in pts])
                 .polygon(6, HEX_AF / math.cos(math.radians(30))).extrude(HC_POCKET, taper=HC_TAPER)
                 .rotate((0, 0, 0), (0, 0, 1), 90))
     front = pockets(0.0)
     back = pockets(pitch / math.sqrt(3)).mirror("XY").translate((0, 0, HC_T))
     cutter = front.union(back).intersect(inner)
-    if side < 0:
-        cutter = cutter.cut(cq.Workplane("XY").center(CAM_X, CAM_Y).circle(LENS_HOLE / 2 + 2).extrude(HC_T))
-        cutter = cutter.union(cq.Workplane("XY").center(CAM_X, CAM_Y).circle(LENS_HOLE / 2).extrude(HC_T))
+    cutter = cutter.cut(cq.Workplane("XY").center(CAM_X, CAM_Y).circle(LENS_HOLE / 2 + 2).extrude(HC_T))
+    cutter = cutter.union(cq.Workplane("XY").center(CAM_X, CAM_Y).circle(LENS_HOLE / 2).extrude(HC_T))
     return plate.cut(cutter).cut(notches(NOTCH_R + 0.1, HC_T))
 
 
@@ -216,19 +221,16 @@ def make_cover():
     c = stad(-COVER_OFF - 0.2, z0).extrude(COVER_T)
     for x, y, _ in col_positions():
         c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(x, y).circle(CLR_M25 / 2).extrude(COVER_T))
-    c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(USB_X, 0).slot2D(13.5, 8.0, 90).extrude(COVER_T))
-    vy = H / 2 - COVER_OFF - 4.0
-    vents = [(i * 4.0, sy * y) for y in (vy, vy - 3.5) for sy in (-1, 1) for i in range(-6, 7)]
-    px = USB_X - 2.2
-    for sy in (-1, 1):
-        post = cq.Workplane("XY").workplane(offset=z0 - 12).center(px, sy * (XIAO_W / 2 + 0.95)).rect(7.0, 3.5).extrude(12)
-        groove = (cq.Workplane("XY").workplane(offset=z0 - 12)
-                  .center(px, sy * (XIAO_W / 2 - 0.3)).rect(XIAO_T + 0.3, 1.001).extrude(12))
-        c = c.union(post).cut(groove)
-    gw, gh = GROVE_W + 0.4, GROVE_H + 0.4
-    wp = lambda a, b: cq.Workplane("XY").workplane(offset=z0 - 2.0).center(GROVE_X, GROVE_Y).rect(a, b).extrude(2.0)
-    c = c.union(wp(gw + 3, gh + 3).cut(wp(gw, gh)).cut(wp(gw - 12, gh + 4)).cut(wp(gw + 4, gh - 12)))
-    c = c.cut(cq.Workplane("XY").workplane(offset=z0 - 2).pushPoints(vents).circle(1.0).extrude(COVER_T + 2))
+    c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(XIAO_X, XIAO_Y + 2.2).slot2D(13.5, 8.0, 0).extrude(COVER_T))   # USB-C
+    # 基板は寝かせて、左右の柱の溝に差し込む (溝は奥行き方向)
+    for bx, by, bw, ln in ((XIAO_X, XIAO_Y, XIAO_W, 12.0), (GROVE_X, GROVE_Y, GROVE_W, 10.0)):
+        for sx in (-1, 1):
+            post = cq.Workplane("XY").workplane(offset=z0 - ln).center(bx + sx * (bw / 2 + 0.95), by - 0.5).rect(3.5, 5.0).extrude(ln)
+            groove = (cq.Workplane("XY").workplane(offset=z0 - ln)
+                      .center(bx + sx * (bw / 2 - 0.3), by).rect(1.001, BOARD_T + 0.3).extrude(ln))
+            c = c.union(post).cut(groove)
+    vents = [(-32.0 + 4.0 * i, y) for y in (-8.0, -4.5, 4.5, 8.0) for i in range(7)]      # カメラの後ろ側
+    c = c.cut(cq.Workplane("XY").workplane(offset=z0).pushPoints(vents).circle(1.0).extrude(COVER_T))
     return c
 
 
@@ -371,11 +373,13 @@ def dummies():
     """基板のダミー (干渉チェック用, 公称寸法)"""
     zc = RING_T + FRAME_T + CAM_STANDOFF
     z0 = D - COVER_T
-    px = USB_X - 2.2
     box = lambda x0, x1, y0, y1, za, zb: cq.Workplane("XY").workplane(offset=za).center((x0 + x1) / 2, (y0 + y1) / 2).rect(x1 - x0, y1 - y0).extrude(zb - za)
+    t = BOARD_T / 2
     return {"d_camera": box(CAM_X - 12.5, CAM_X + 12.5, CAM_Y - 9.5, CAM_Y + 14.5, zc, zc + 1.6 + 3.0),      # 基板 + 裏のコネクタ
-            "d_grove": box(GROVE_X - 17.5, GROVE_X + 17.5, GROVE_Y - 12.5, GROVE_Y + 12.5, z0 - 1.6 - 3.5, z0),
-            "d_xiao": box(px - 0.6, px + 0.6, -8.9, 8.9, z0 - 21.0, z0).union(box(px, px + 3.4, -7.9, 7.9, z0 - 21.0, z0))}
+            "d_grove": box(GROVE_X - 17.5, GROVE_X + 17.5, GROVE_Y - t, GROVE_Y + t, z0 - 25.0, z0)
+            .union(box(GROVE_X - 16.5, GROVE_X + 16.5, GROVE_Y, GROVE_Y + t + 3.0, z0 - 25.0, z0)),           # 部品 3mm (上面)
+            "d_xiao": box(XIAO_X - 8.9, XIAO_X + 8.9, XIAO_Y - 0.6, XIAO_Y + 0.6, z0 - 21.0, z0)
+            .union(box(XIAO_X - 7.9, XIAO_X + 7.9, XIAO_Y, XIAO_Y + 0.6 + 3.3, z0 - 21.0, z0))}
 
 
 def build_all():
@@ -384,7 +388,7 @@ def build_all():
     front, rear = split_skin(make_skin())
     zh = ACR_RECESS + ACR_T + 0.1
     p = {"skin_front": front, "skin_rear": rear, "chassis": make_chassis(),
-         "hc_black": make_honeycomb(-1).translate((0, 0, zh)), "hc_grey": make_honeycomb(1).translate((0, 0, zh)),
+         "hc": make_honeycomb().translate((0, 0, zh)),
          "cover": make_cover(), "acrylic": acrylic_solid().translate((0, 0, ACR_RECESS))}
     p.update(dummies())
     p = {k: v.mirror("YZ") for k, v in p.items()}
@@ -411,8 +415,7 @@ def main():
     export(p["skin_front"], "print", "MADO_S11_skin_front_white")                     # 前面が下
     export(p["skin_rear"].translate((0, 0, -ZS)), "print", "MADO_S12_skin_rear_white")  # 割り面が下
     export(p["chassis"].translate((0, 0, -RING_T)), "print", "MADO_P02_chassis_black")
-    export(p["hc_black"].translate((0, 0, -zh)), "print", "MADO_P03_honeycomb_left_black")
-    export(p["hc_grey"].translate((0, 0, -zh)), "print", "MADO_P04_honeycomb_right_black")
+    export(p["hc"].translate((0, 0, -zh)), "print", "MADO_P03_honeycomb")
     export(flip(p["cover"], D), "print", "MADO_P05_back_cover_darkgrey")                  # 外面が下
     export(p["neck"].translate((0, 0, -FOOT_T)), "print", "MADO_P06_neck_black")
     export(p["foot"], "print", "MADO_P07_foot_black")
@@ -421,7 +424,7 @@ def main():
     loc = dict(p)
     loc["neck"], loc["foot"] = to_local(p["neck"]), to_local(p["foot"])
     for variant in (["skin_front", "skin_rear"],):
-        names = variant + ["chassis", "hc_black", "hc_grey", "cover", "acrylic", "neck", "foot", "d_camera", "d_grove", "d_xiao"]
+        names = variant + ["chassis", "hc", "cover", "acrylic", "neck", "foot", "d_camera", "d_grove", "d_xiao"]
         for i in range(len(names)):
             for j in range(i + 1, len(names)):
                 v = loc[names[i]].intersect(loc[names[j]]).val().Volume()
