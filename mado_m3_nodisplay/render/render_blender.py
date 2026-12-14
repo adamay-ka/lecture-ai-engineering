@@ -17,6 +17,11 @@ M={**({'skin_onepiece':W_} if VAR=='onepiece' else {'skin_front':W_,'skin_rear':
    'hc_black':(mat('hcs',(0.72,0.73,0.75),0.32,metal=0.85) if os.environ.get('HC')=='silver' else mat('hcb',(0.012,0.012,0.012),0.6)),'hc_grey':mat('hcg',(0.012,0.012,0.012),0.6),
    'acrylic':mat('acr',(1,1,1),0.02,trans=1.0),'blackprint':mat('bp',(0.004,0.004,0.004),0.15),
    'camboard':mat('cb',(0.01,0.08,0.03),0.5),'camlens':mat('cl',(0.006,0.006,0.006),0.25),'camglass':mat('cg',(0.02,0.02,0.05),0.02,metal=0.6)}
+if os.environ.get('FRONT')=='metal':   # 前面を2層アクリル(銀/黒)にした比較案
+    for k in ('acrylic','blackprint','hc_black','hc_grey'): M.pop(k)
+    M.update({'panel':mat('panel',(0.74,0.75,0.76),0.42,metal=1.0),'engrave':mat('eng',(0.006,0.006,0.006),0.55),
+              'holewall':mat('hw',(0.006,0.006,0.006),0.5),'lensmask':mat('lm',(0.005,0.005,0.005),0.4),
+              'lenscover':mat('lc',(1,1,1),0.02,trans=1.0)})
 for k,m in M.items():
     bpy.ops.wm.stl_import(filepath=S+k+'.stl', global_scale=0.001)
     o=bpy.context.selected_objects[0]; o.name=k; o.data.materials.append(m)
@@ -59,4 +64,4 @@ try: sc.view_settings.view_transform='AgX'
 except Exception: pass
 for k in OUT.split(','):
     if k=='back': bpy.data.objects['wall'] if False else None
-    sc.camera=cams[k]; sc.render.filepath=S+'r_'+os.environ.get('HC','black')+'_'+k+'.png'; bpy.ops.render.render(write_still=True)
+    sc.camera=cams[k]; sc.render.filepath=S+'r_'+os.environ.get('FRONT',os.environ.get('HC','black'))+'_'+k+'.png'; bpy.ops.render.render(write_still=True)
