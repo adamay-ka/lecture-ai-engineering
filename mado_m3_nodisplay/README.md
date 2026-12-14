@@ -14,6 +14,7 @@ v6 で、**シャーシ（内部の骨格）を高さ 9.5 mm の板1枚**にし�
 | `build.py` | 本体。冒頭のパラメータから全部品（STL / STEP）とアクリルの発注データ（DXF / SVG / PDF）を `v8/` に出力し、部品同士の干渉も調べる |
 | `render/export_for_render.py` | レンダリング用に、組み立て位置の STL（黒印刷とカメラのダミー込み）を `render/_stl/` に書き出す |
 | `render/render_blender.py` | Blender（`bpy`）で Cycles レンダリングして `render/_stl/` に PNG を出す |
+| `make_accea_data.py` | ACCEA 入稿用のセット（黒 K100 の PDF・白版・カット線・入稿メモ）を `v8/accea/` に出力する。`build.py` の後に実行 |
 | `requirements.txt` | 使った Python パッケージと版 |
 
 ```bash
