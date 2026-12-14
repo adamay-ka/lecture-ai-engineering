@@ -125,5 +125,106 @@ def main():
     print(spec)
 
 
+# ───────── 2層アクリル (銀/黒 1.6mm): カット + レーザー彫刻 ─────────
+OUT2 = os.path.join(B.OUT, "accea_2layer")
+WIN_R = B.LENS_HOLE / 2 + 2.0      # レンズの丸窓の半径 (奥のハニカムのリングと同じ径)
+ENGRAVE = CMYKColor(0, 0, 0, 1)
+
+
+def two_layer_shapes():
+    """(外形, 丸窓, 彫刻する六角) 表から見た図"""
+    import math
+    from shapely.geometry import Point, Polygon
+    from shapely.ops import unary_union
+    outline, _, _ = B.print_shapes()
+    window = Point(B.CAM_X, B.CAM_Y).buffer(WIN_R, quad_segs=64)
+    hexes = []
+    for x, y, af, merge in B.clear_hexes():
+        if not merge:
+            rr = af / math.sqrt(3)
+            hexes.append(Polygon([(x + rr * math.cos(math.radians(30 + 60 * k)),
+                                   y + rr * math.sin(math.radians(30 + 60 * k))) for k in range(6)]))
+    return outline, window, unary_union(hexes), hexes
+
+
+def main_two_layer():
+    import ezdxf
+    os.makedirs(OUT2, exist_ok=True)
+    outline, window, eng, hexes = two_layer_shapes()
+
+    def page2(name, title):
+        w, h = B.ACR_W + 2 * MARGIN, B.ACR_H + 2 * MARGIN
+        c = canvas.Canvas(os.path.join(OUT2, name), pagesize=(w * mm, h * mm))
+        c.setTitle(title)
+        c.translate(w / 2 * mm, h / 2 * mm)
+        return c
+    c = page2("01_cut_path.pdf", "MADO 2-layer acrylic cut path (outline + lens window)")
+    cutline(c, outline)
+    cutline(c, window)
+    c.save()
+    c = page2("02_engrave_K100.pdf", "MADO 2-layer acrylic engraving area (black = engrave)")
+    fill(c, eng)
+    c.save()
+    c = page2("03_all_in_one.pdf", "MADO 2-layer acrylic cut + engrave")
+    fill(c, eng)
+    cutline(c, outline)
+    cutline(c, window)
+    c.save()
+    doc = ezdxf.readfile(os.path.join(B.OUT, "acrylic", "MADO_acrylic_cut.dxf"))
+    msp = doc.modelspace()
+    doc.layers.add("ENGRAVE", color=5)
+    msp.add_circle((B.CAM_X, B.CAM_Y), WIN_R, dxfattribs={"layer": "CUT"})
+    for h in hexes:
+        msp.add_lwpolyline(list(h.exterior.coords)[:-1], close=True, dxfattribs={"layer": "ENGRAVE"})
+    doc.saveas(os.path.join(OUT2, "03_cut_and_engrave.dxf"))
+    import cairosvg
+    vw, vh = B.ACR_W + 2 * MARGIN, B.ACR_H + 2 * MARGIN
+    d = lambda g: " ".join("M" + " L".join(f"{x:.3f},{-y:.3f}" for x, y in pts) + " Z" for pts in rings(g))
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{vw}mm" height="{vh}mm" viewBox="{-vw / 2} {-vh / 2} {vw} {vh}">'
+           f'<rect x="{-vw / 2}" y="{-vh / 2}" width="{vw}" height="{vh}" fill="#fff"/>'
+           f'<path d="{d(outline)}" fill="#c4c6c8" stroke="#111" stroke-width="0.15"/>'
+           f'<path d="{d(window)}" fill="#111"/><path d="{d(eng)}" fill="#111"/></svg>')
+    cairosvg.svg2png(bytestring=svg.encode(), write_to=os.path.join(OUT2, "preview_front_view.png"), dpi=600)
+    b = outline.bounds
+    hx = [af for _, _, af, m in B.clear_hexes() if not m]
+    spec = f"""MADO 前面パネル (2層アクリル 銀/黒)  入稿メモ (ACCEA 向け)
+==========================================================
+※ ACCEA の入稿規定と素材の仕様は未確認です。下の「確認してほしいこと」を店舗に聞いてから入稿してください。
+
+■ 仕様
+  材料      : 2層アクリル 銀/黒  厚さ 1.6 mm (表が銀、下地と断面が黒)
+  仕上がり  : {b[2] - b[0]:.1f} x {b[3] - b[1]:.1f} mm の長円 (両端 R{B.ACR_H / 2:.2f}) + 外周に R{B.NOTCH_R} の半円の切り欠き 6 か所
+  開口      : レンズ用の丸穴 直径 {2 * WIN_R:.1f} mm (中心は板の中心から 左へ {-B.CAM_X:.1f} mm, 下へ {-B.CAM_Y:.1f} mm)
+  彫刻      : 表の銀の層を六角形に彫って黒を出す。{len(hx)} 個, 対辺 {min(hx):.2f}～{max(hx):.2f} mm, ピッチ {B.TR_PITCH:.2f} mm
+              (丸穴の右に並ぶ。右へ行くほど小さい)
+  カット    : 外周 + 丸穴。希望公差 ±0.15 mm
+  数量      : 1 枚 (試作)
+
+■ ファイル (すべて原寸・ベクター・表から見た向き。反転は不要。原点はアートボード中央、余白 {MARGIN:.0f} mm)
+  01_cut_path.pdf          カット線 (外周と丸穴。特色 CutContour, 線幅 0.1 mm)
+  02_engrave_K100.pdf      彫刻範囲 (黒 K100 で塗った所を彫る)
+  03_all_in_one.pdf        カット線 + 彫刻を重ねた確認用
+  03_cut_and_engrave.dxf   同じ内容の DXF (レイヤー CUT = カット, ENGRAVE = 彫刻の輪郭。円弧つき)
+  preview_front_view.png   仕上がりイメージ (銀の色は仮)
+
+■ 本体側
+  この板は 1.6 mm なので、3 mm の透明アクリル用の本体には合いません。
+  本体は v8/print_front_1.6mm/ の STL を使ってください (MADO_ACR_T=1.6 python build.py で出力)。
+  丸穴の奥には黒いハニカム部品のリングが見えます。ハニカムは黒で印刷してください。
+
+■ 確認してほしいこと
+  1. 2層アクリル (銀/黒) の表面仕上げ (マット / ヘアライン / 光沢) と、実物サンプルの有無
+  2. 外周の自由形状カット + 内側の丸穴 + 彫刻 を 1 枚から頼めるか
+  3. 彫刻できる最小の大きさ (このデータは六角の対辺 最小 {min(hx):.2f} mm, 隣との間隔 最小 約 {B.TR_PITCH * (1 - B.TR_MAX) / 2:.2f} mm)
+  4. 入稿形式 (AI 必須か、PDF / DXF でよいか)。カット線と彫刻の色・レイヤーの指定
+  5. カットの寸法公差と、R{B.NOTCH_R} の切り欠きが加工できるか
+  6. 彫った面の仕上がり (黒の濃さ、段差、ざらつき) と、切り口の色
+  7. 保護フィルムの有無、表面の傷つきやすさ
+"""
+    open(os.path.join(OUT2, "README_入稿メモ.txt"), "w", encoding="utf-8").write(spec)
+    print(spec)
+
+
 if __name__ == "__main__":
     main()
+    main_two_layer()

@@ -22,7 +22,10 @@ WALL = 2.4
 BEZEL = 6.0                       # 見える縁の幅
 BACK_R = 6.0                      # 背面の丸み
 FRONT_CH = 1.0
-ACR_T, ACR_CLR, ACR_RECESS = 3.0, 0.15, 1.4      # ACR_RECESS = 前の縁(リップ)の厚み
+ACR_T = float(os.environ.get("MADO_ACR_T", "3.0"))   # 前面の板厚。2層アクリル(1.6mm)版は MADO_ACR_T=1.6 python build.py
+VARIANT = abs(ACR_T - 3.0) > 1e-6
+PRINT_DIR = f"print_front_{ACR_T:g}mm" if VARIANT else "print"
+ACR_CLR, ACR_RECESS = 0.15, 1.4      # ACR_RECESS = 前の縁(リップ)の厚み
 LIP = 1.2                         # 縁がアクリルにかぶる幅 (ポケットは窓より片側 LIP 大きい)
 ACR_W, ACR_H = W - 2 * (BEZEL - LIP) - 2 * ACR_CLR, H - 2 * (BEZEL - LIP) - 2 * ACR_CLR
 SCR_IN, LOBE_R, NOTCH_R = 4.1, 1.3, 1.5          # シャーシ留め M2: 外面からの距離 / ねじ受けのこぶ / アクリルの切り欠き
@@ -412,14 +415,15 @@ def main():
     zh = ACR_RECESS + ACR_T + 0.1
     flip = lambda o, z: o.rotate((0, 0, 0), (0, 1, 0), 180).translate((0, 0, z))
     # 印刷向きに置き直して書き出し (すべてサポート無し)
-    export(p["skin_front"], "print", "MADO_S11_skin_front_white")                     # 前面が下
-    export(p["skin_rear"].translate((0, 0, -ZS)), "print", "MADO_S12_skin_rear_white")  # 割り面が下
-    export(p["chassis"].translate((0, 0, -RING_T)), "print", "MADO_P02_chassis_black")
-    export(p["hc"].translate((0, 0, -zh)), "print", "MADO_P03_honeycomb")
-    export(flip(p["cover"], D), "print", "MADO_P05_back_cover_darkgrey")                  # 外面が下
-    export(p["neck"].translate((0, 0, -FOOT_T)), "print", "MADO_P06_neck_black")
-    export(p["foot"], "print", "MADO_P07_foot_black")
-    export(p["acrylic"].translate((0, 0, -ACR_RECESS)), "acrylic", "MADO_A01_acrylic_3mm_reference", stl=False)
+    export(p["skin_front"], PRINT_DIR, "MADO_S11_skin_front_white")                     # 前面が下
+    export(p["skin_rear"].translate((0, 0, -ZS)), PRINT_DIR, "MADO_S12_skin_rear_white")  # 割り面が下
+    export(p["chassis"].translate((0, 0, -RING_T)), PRINT_DIR, "MADO_P02_chassis_black")
+    export(p["hc"].translate((0, 0, -zh)), PRINT_DIR, "MADO_P03_honeycomb")
+    export(flip(p["cover"], D), PRINT_DIR, "MADO_P05_back_cover_darkgrey")                  # 外面が下
+    export(p["neck"].translate((0, 0, -FOOT_T)), PRINT_DIR, "MADO_P06_neck_black")
+    export(p["foot"], PRINT_DIR, "MADO_P07_foot_black")
+    if not VARIANT:
+        export(p["acrylic"].translate((0, 0, -ACR_RECESS)), "acrylic", "MADO_A01_acrylic_3mm_reference", stl=False)
     # 干渉チェック
     loc = dict(p)
     loc["neck"], loc["foot"] = to_local(p["neck"]), to_local(p["foot"])
@@ -432,7 +436,8 @@ def main():
                     print(f"  !! interference {names[i]} x {names[j]}: {v:.2f} mm3")
     print(f"acrylic {ACR_W:.1f} x {ACR_H:.1f}  clear to x {TR_X0:.2f}, black from x {TR_X1:.2f}, pitch {TR_PITCH:.3f}  "
           f"CAM_STANDOFF {CAM_STANDOFF:.1f}  ZS {ZS}")
-    make_acrylic_files()
+    if not VARIANT:
+        make_acrylic_files()
 
 
 if __name__ == "__main__":
