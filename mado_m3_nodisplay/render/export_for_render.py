@@ -11,7 +11,7 @@ clear=cq.Workplane("XY").workplane(offset=zb).center(B.TR_X0-B.TR_PITCH/2+0.002-
 for af,pts in g.items():
     clear=clear.union(cq.Workplane("XY").workplane(offset=zb).pushPoints(pts).polygon(6,af/0.8660254).extrude(0.03).rotate((0,0,0),(0,0,1),90))
 clear=clear.intersect(B.slot(B.ACR_W-2*B.CLEAR_BORDER,B.ACR_H-2*B.CLEAR_BORDER,zb).extrude(0.03))
-p['blackprint']=B.slot(B.ACR_W,B.ACR_H,zb).extrude(0.03).cut(clear).mirror("YZ")
+p['blackprint']=B.slot(B.ACR_W,B.ACR_H,zb).extrude(0.03).cut(clear).translate((B.ACR_SX,0,0)).mirror("YZ")
 zc=B.RING_T+B.FRAME_T+B.CAM_STANDOFF
 p['camboard']=cq.Workplane("XY").workplane(offset=zc).center(B.CAM_X+2.5,B.CAM_Y).rect(24,25).extrude(1.6).mirror("YZ")
 lens=cq.Workplane("XY").workplane(offset=zb+0.8).center(B.CAM_X,B.CAM_Y).circle(8.6).extrude(zc-zb-0.8)

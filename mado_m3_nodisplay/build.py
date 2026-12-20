@@ -28,7 +28,11 @@ VARIANT = abs(ACR_T - 3.0) > 1e-6
 PRINT_DIR = f"print_front_{ACR_T:g}mm" if VARIANT else "print"
 ACR_CLR, ACR_RECESS = 0.15, 1.4      # ACR_RECESS = 前の縁(リップ)の厚み
 LIP = 1.2                         # 縁がアクリルにかぶる幅 (ポケットは窓より片側 LIP 大きい)
-ACR_W, ACR_H = W - 2 * (BEZEL - LIP) - 2 * ACR_CLR, H - 2 * (BEZEL - LIP) - 2 * ACR_CLR
+# アクリルは発注済みの v8 の板 (78.1 x 24.1, 切り欠き 6 か所) をそのまま使う。本体は幅 96 だが、窓まわりは幅 AW=88 の
+# ときと同じ形を左へ 4mm 寄せて置く → 縁は 左 6 / 上下 6 / 右 14 mm。アクリル・ハニカム・印刷は「アクリル座標」(板の中心が原点) で作る。
+AW = 88.0                         # アクリルを決めている幅 (v8 の外形幅)
+ACR_SX = -4.0                     # アクリルの中心の位置 (本体の中心から。負 = 正面から見て左)
+ACR_W, ACR_H = AW - 2 * (BEZEL - LIP) - 2 * ACR_CLR, H - 2 * (BEZEL - LIP) - 2 * ACR_CLR
 SCR_IN, LOBE_R, NOTCH_R = 4.1, 1.3, 1.5          # シャーシ留め M2: 外面からの距離 / ねじ受けのこぶ / アクリルの切り欠き
 HC_T = 5.0                        # 立体ハニカムの厚み
 RING_T = ACR_RECESS + ACR_T + 0.1 + HC_T          # 前リングの厚み = シャーシの当たり面 (5.7)
@@ -51,6 +55,7 @@ TR_X0 = round(0.0 / TR_PITCH) * TR_PITCH      # ここまで全面透明 (網点
 TR_X1 = TR_X0 + 12.0               # ここで真っ黒
 TR_MIN, TR_MAX = 0.15, 0.74        # 抜きの最小・最大比率 (黒線の最小幅 約0.3mm)
 CAM_X, CAM_Y = -19.5, 0.0   # カメラは 90° 回して横向き (FPC コネクタが正面から見て右 = +X 側)          # レンズ中心 (左の柱を避けて透明部の中央よりやや右)
+CAM_XA = CAM_X - ACR_SX   # アクリル座標でのレンズ中心 (= -15.5, v8 と同じ)
 LENS_HOLE = 19.0       # 魚眼レンズの頭 (写真から約 17.3mm) が通る径
 LENS_RING = 1.0        # ハニカムのレンズまわりのリング幅
 CAM_LENS_H = 14.0     # ★基板表面→レンズ先端。実物を測って合わせる
@@ -70,6 +75,7 @@ XIAO_Z0 = XIAO_Z1 - XIAO_L         # 反対側 (アンテナ側) の端
 USB_W, USB_H = 9.3, 3.6            # 裏ぶたの Type-C 穴 (口 8.94 x 3.26 に片側 0.17)
 USB_Y = XIAO_Y - XIAO_T / 2 - 3.26 / 2
 XIAO_GRIP = 1.8                    # 反対端を受けに差し込む深さ
+XIAO_BLK_X, XIAO_BLK_W = 29.9, 5.8   # 受けの位置と幅 (右隣の M2 ねじ頭を避けて、基板の中心より左寄り)
 # Grove Vision AI V2 (40 x 20 x 1.2, KiCad 図面より): 正面と平行に立て、裏面 (Grove コネクタ) を裏ぶた側へ。
 # USB-C/Grove の端が左、カメラ用 FPC コネクタの端が右。
 VIS_L, VIS_H, VIS_T = 40.0, 20.0, 1.2
@@ -104,21 +110,28 @@ def ts_positions():
     return out
 
 
-def clamp_positions():
-    """シャーシを外装前に留める M2 ねじ 6か所 (アクリルとハニカムはここを切り欠く)"""
+def clamp_positions(acr=False):
+    """シャーシを外装前に留める M2 ねじ 6か所 (アクリルとハニカムはここを切り欠く)。acr=True はアクリル座標"""
     r = H / 2 - SCR_IN
-    cx = (W - H) / 2
+    cx = (AW - H) / 2
     a = math.radians(15)
-    return ([(sx * cx, sy * r) for sx in (-1, 1) for sy in (-1, 1)]
-            + [(sx * (cx + r * math.cos(a)), -r * math.sin(a)) for sx in (-1, 1)])
+    pts = ([(sx * cx, sy * r) for sx in (-1, 1) for sy in (-1, 1)]
+           + [(sx * (cx + r * math.cos(a)), -r * math.sin(a)) for sx in (-1, 1)])
+    return pts if acr else [(x + ACR_SX, y) for x, y in pts]
 
 
-def notches(r, t):
-    return cq.Workplane("XY").pushPoints(clamp_positions()).circle(r).extrude(t)
+def notches(r, t, acr=False):
+    return cq.Workplane("XY").pushPoints(clamp_positions(acr)).circle(r).extrude(t)
+
+
+def astad(off, z=0.0):
+    """窓まわりの長円 (幅 AW の外形を off だけずらした形, 本体座標)"""
+    return cq.Workplane("XY").workplane(offset=z).center(ACR_SX, 0).slot2D(AW + 2 * off, H + 2 * off)
 
 
 def acrylic_solid():
-    return slot(ACR_W, ACR_H).extrude(ACR_T).cut(notches(NOTCH_R, ACR_T))
+    """アクリル座標"""
+    return slot(ACR_W, ACR_H).extrude(ACR_T).cut(notches(NOTCH_R, ACR_T, True))
 
 
 def stand_cutters():
@@ -142,9 +155,9 @@ def outer_solid():
 # ───────── 外装 (一体の形。分割版はこれを ZS で切る) ─────────
 def make_skin():
     b = outer_solid()
-    b = b.cut(stad(-BEZEL).extrude(RING_T))                                   # 窓
-    b = b.cut(stad(-BEZEL + 0.6).extrude(0.6, taper=45))
-    b = b.cut(stad(-(BEZEL - LIP), ACR_RECESS).extrude(RING_T - ACR_RECESS))   # アクリル+ハニカムのポケット (裏から入れる)
+    b = b.cut(astad(-BEZEL).extrude(RING_T))                                   # 窓
+    b = b.cut(astad(-BEZEL + 0.6).extrude(0.6, taper=45))
+    b = b.cut(astad(-(BEZEL - LIP), ACR_RECESS).extrude(RING_T - ACR_RECESS))   # アクリル+ハニカムのポケット (裏から入れる)
     z1 = D - COVER_T - (COVER_OFF - WALL)
     b = b.cut(stad(-WALL, RING_T).extrude(z1 - RING_T))
     b = b.cut(stad(-WALL, z1).extrude(COVER_OFF - WALL, taper=45))
@@ -198,10 +211,10 @@ def make_chassis():
     f = f.cut(notches(2.2, 10.0).translate((0, 0, zt)))       # M2 ねじ頭とドライバーの通り道
     # XIAO の反対端 (アンテナ側) の受け: 中央 8mm だけをはさむ溝。角の部品 (アンテナ端子) には触れない
     bz1 = XIAO_Z0 + XIAO_GRIP
-    blk = cq.Workplane("XY").workplane(offset=zt).center(XIAO_X, XIAO_Y).rect(8.0, XIAO_T + 0.4 + 4.0).extrude(bz1 - zt)
-    blk = blk.cut(cq.Workplane("XY").workplane(offset=XIAO_Z0 - 0.2).center(XIAO_X, XIAO_Y).rect(8.0, XIAO_T + 0.4).extrude(5))
+    blk = cq.Workplane("XY").workplane(offset=zt).center(XIAO_BLK_X, XIAO_Y).rect(XIAO_BLK_W, XIAO_T + 0.4 + 4.0).extrude(bz1 - zt)
+    blk = blk.cut(cq.Workplane("XY").workplane(offset=XIAO_Z0 - 0.2).center(XIAO_BLK_X, XIAO_Y).rect(XIAO_BLK_W, XIAO_T + 0.4).extrude(5))
     blk = blk.cut(cq.Workplane("YZ").polyline([(XIAO_Y - 1.6, bz1 + 0.01), (XIAO_Y + 1.6, bz1 + 0.01), (XIAO_Y, bz1 - 1.6)])
-                  .close().extrude(4.0, both=True))            # 差し込み口の面取り
+                  .close().extrude(XIAO_BLK_W / 2, both=True).translate((XIAO_BLK_X, 0, 0)))   # 差し込み口の面取り
     f = f.union(blk)
     for dx, dy in CAM_HOLES:
         f = f.union(cq.Workplane("XY").workplane(offset=zt).center(CAM_X + dx, CAM_Y + dy).circle(2.4).extrude(CAM_STANDOFF))
@@ -229,9 +242,9 @@ def make_honeycomb():
     front = pockets(0.0)
     back = pockets(pitch / math.sqrt(3)).mirror("XY").translate((0, 0, HC_T))
     cutter = front.union(back).intersect(inner)
-    cutter = cutter.cut(cq.Workplane("XY").center(CAM_X, CAM_Y).circle(LENS_HOLE / 2 + LENS_RING).extrude(HC_T))
-    cutter = cutter.union(cq.Workplane("XY").center(CAM_X, CAM_Y).circle(LENS_HOLE / 2).extrude(HC_T))
-    return plate.cut(cutter).cut(notches(NOTCH_R + 0.1, HC_T))
+    cutter = cutter.cut(cq.Workplane("XY").center(CAM_XA, CAM_Y).circle(LENS_HOLE / 2 + LENS_RING).extrude(HC_T))
+    cutter = cutter.union(cq.Workplane("XY").center(CAM_XA, CAM_Y).circle(LENS_HOLE / 2).extrude(HC_T))
+    return plate.cut(cutter).cut(notches(NOTCH_R + 0.1, HC_T, True))
 
 
 def make_cover():
@@ -348,7 +361,7 @@ def print_shapes():
                                y + rr * math.sin(math.radians(30 + 60 * k))) for k in range(6)]))
     clear = unary_union([box(-ACR_W, -ACR_H, TR_X0 - TR_PITCH / 2 + 0.002, ACR_H)] + hexes).intersection(st(CLEAR_BORDER))
     from shapely.geometry import Point
-    outline = st(0).difference(unary_union([Point(x, y).buffer(NOTCH_R, quad_segs=32) for x, y in clamp_positions()]))
+    outline = st(0).difference(unary_union([Point(x, y).buffer(NOTCH_R, quad_segs=32) for x, y in clamp_positions(True)]))
     clear = clear.intersection(outline)
     return outline, clear, outline.difference(clear)
 
@@ -440,8 +453,8 @@ def build_all():
     front, rear = split_skin(make_skin())
     zh = ACR_RECESS + ACR_T + 0.1
     p = {"skin_front": front, "skin_rear": rear, "chassis": make_chassis(),
-         "hc": make_honeycomb().translate((0, 0, zh)),
-         "cover": make_cover(), "acrylic": acrylic_solid().translate((0, 0, ACR_RECESS))}
+         "hc": make_honeycomb().translate((ACR_SX, 0, zh)),
+         "cover": make_cover(), "acrylic": acrylic_solid().translate((ACR_SX, 0, ACR_RECESS))}
     p.update(dummies())
     p = {k: v.mirror("YZ") for k, v in p.items()}
     p["neck"], p["foot"] = neck, foot
@@ -467,12 +480,12 @@ def main():
     export(p["skin_front"], PRINT_DIR, "MADO_S11_skin_front_white")                     # 前面が下
     export(p["skin_rear"].translate((0, 0, -ZS)), PRINT_DIR, "MADO_S12_skin_rear_white")  # 割り面が下
     export(p["chassis"].translate((0, 0, -RING_T)), PRINT_DIR, "MADO_P02_chassis_black")
-    export(p["hc"].translate((0, 0, -zh)), PRINT_DIR, "MADO_P03_honeycomb")
+    export(p["hc"].translate((ACR_SX, 0, -zh)), PRINT_DIR, "MADO_P03_honeycomb")
     export(flip(p["cover"], D), PRINT_DIR, "MADO_P05_back_cover_darkgrey")                  # 外面が下
     export(p["neck"].translate((0, 0, -FOOT_T)), PRINT_DIR, "MADO_P06_neck_black")
     export(p["foot"], PRINT_DIR, "MADO_P07_foot_black")
     if not VARIANT:
-        export(p["acrylic"].translate((0, 0, -ACR_RECESS)), "acrylic", "MADO_A01_acrylic_3mm_reference", stl=False)
+        export(p["acrylic"].translate((ACR_SX, 0, -ACR_RECESS)), "acrylic", "MADO_A01_acrylic_3mm_reference", stl=False)
     # 干渉チェック
     loc = dict(p)
     loc["neck"], loc["foot"] = to_local(p["neck"]), to_local(p["foot"])
