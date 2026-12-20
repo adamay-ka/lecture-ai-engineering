@@ -1,4 +1,4 @@
-"""ACCEA 入稿用データ (透明アクリル 3mm・裏面 黒印刷・レーザーカット) を v8/accea/ に出力する。
+"""ACCEA 入稿用データ (透明アクリル 3mm・裏面 黒印刷・レーザーカット) を v9/accea/ に出力する。
 
     python make_accea_data.py
 
@@ -209,7 +209,7 @@ def main_two_layer():
 
 ■ 本体側
   この板は 1.6 mm なので、3 mm の透明アクリル用の本体には合いません。
-  本体は v8/print_front_1.6mm/ の STL を使ってください (MADO_ACR_T=1.6 python build.py で出力)。
+  本体は v9/print_front_1.6mm/ の STL を使ってください (MADO_ACR_T=1.6 python build.py で出力)。
   丸穴の奥には黒いハニカム部品のリングが見えます。ハニカムは黒で印刷してください。
 
 ■ 確認してほしいこと

@@ -1,11 +1,12 @@
-"""MADO M3 (長円ミラー) ディスプレイ無し版 v6 — アクリル裏入れ / シャーシは低い板1枚
+"""MADO M3 (長円ミラー) ディスプレイ無し版 v9 — アクリル裏入れ / シャーシは低い板1枚 / 実物の基板寸法に合わせた裏側
 
-    python build.py   →  v8/print, v8/acrylic
+    python build.py   →  v9/print, v9/acrylic
 
 作図座標(ローカル): X=横幅(正面から見て右が+), Y=高さ(-Yが底), Z=奥行き(Z=0が前面, Z=D が背面)
 ※ 左手系になるので、最後に全部品を X 反転して実物の向きにしている。
 構成: 外装前(白, 前の縁つき, 浅い) / 外装後(白, ねじ柱・スタンド受け・留め耳つき) / シャーシ(黒, 低い板) / 裏ぶた。
-外装後は内側の耳4か所を M2.5 でシャーシに留め、裏ぶたは外装後の柱に M2.5 で留める。
+裏ぶた → 外装後の柱 → シャーシを M2.5x25 の通しねじ4本でまとめて締める。
+Vision AI V2 (40x20) は裏ぶたのレールに差し込み、XIAO は Type-C の口 (裏ぶたの穴) と反対端の受け (シャーシ) で留める。
 アクリル→ハニカム→シャーシの順に裏から入れ、シャーシを M2 ねじ6本で外装前に留める。テープ不要。
 """
 import math
@@ -14,10 +15,10 @@ import os
 import cadquery as cq
 import ezdxf
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v8")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v9")
 
 # ───────── パラメータ [mm] ─────────
-W, H, D = 88.0, 34.0, 38.0       # 外形 (v8: 高さ 40→34。Grove を寝かせる。幅は 84→88)
+W, H, D = 96.0, 34.0, 38.0       # 外形 (v9: 幅 88→96。Vision 40x20 と XIAO を実寸で入れるため)
 WALL = 2.4
 BEZEL = 6.0                       # 見える縁の幅
 BACK_R = 6.0                      # 背面の丸み
@@ -33,11 +34,12 @@ HC_T = 5.0                        # 立体ハニカムの厚み
 RING_T = ACR_RECESS + ACR_T + 0.1 + HC_T          # 前リングの厚み = シャーシの当たり面 (5.7)
 FRAME_T = 2.0
 COVER_T, COVER_OFF = 3.0, 5.0
-COL_OFF, COL_D, COL_Z0 = 9.7, 5.2, RING_T + 3.3            # ふた用の柱 (壁から45°で生やす)
+COL_D = 5.2                                       # 通しねじの柱の径
+TS_STRAIGHT = (20.0, 8.4)                         # 通しねじ: 右は直線部 (x, ±y)
+TS_CAP_ANG, TS_CAP_R = 105.0, 8.5                 # 通しねじ: 左は丸みの中 (丸みの中心からの角度と半径)
+TS_HEAD_R, TS_HEAD_D = 2.5, 1.5                   # 裏ぶたのねじ頭の座ぐり (M2.5 なべ頭)
 PILOT_M25, PILOT_M2, CLR_M25 = 2.1, 1.6, 2.9
 ZS = 16.0                                         # 外装の分割位置 (前から16mm。背の高い物は全部 外装後 側に付ける)
-LUG_ANG = 40.0                                    # 外装後→シャーシの留め耳: 両端の丸みの中、水平から±40°に計4か所
-LUG_IN, LUG_W, LUG_T = 7.5, 5.2, 2.5              # ねじ中心の外面からの距離 / 耳の幅 / 厚み
 LED_X = W / 2 - 3.2
 
 # 透明→黒のつなぎ目: 六角の網点 (黒地に透明の六角の抜き。右へ行くほど小さくなる)
@@ -48,7 +50,7 @@ TR_PITCH = (ACR_H / 2 - CLEAR_BORDER) / (TR_ROWS * math.sqrt(3) / 2 + 1 / math.s
 TR_X0 = round(0.0 / TR_PITCH) * TR_PITCH      # ここまで全面透明 (網点の格子に合わせる)
 TR_X1 = TR_X0 + 12.0               # ここで真っ黒
 TR_MIN, TR_MAX = 0.15, 0.74        # 抜きの最小・最大比率 (黒線の最小幅 約0.3mm)
-CAM_X, CAM_Y = -15.5, 0.0   # カメラは 90° 回して横向き (FPC コネクタが正面から見て右 = +X 側)          # レンズ中心 (左の柱を避けて透明部の中央よりやや右)
+CAM_X, CAM_Y = -19.5, 0.0   # カメラは 90° 回して横向き (FPC コネクタが正面から見て右 = +X 側)          # レンズ中心 (左の柱を避けて透明部の中央よりやや右)
 LENS_HOLE = 19.0       # 魚眼レンズの頭 (写真から約 17.3mm) が通る径
 LENS_RING = 1.0        # ハニカムのレンズまわりのリング幅
 CAM_LENS_H = 14.0     # ★基板表面→レンズ先端。実物を測って合わせる
@@ -56,22 +58,32 @@ CAM_STANDOFF = max(2.0, (ACR_RECESS + ACR_T + 0.6) + CAM_LENS_H - (RING_T + FRAM
 CAM_HOLE_DX, CAM_HOLE_DY = 21.0, 13.5      # 取付穴の間隔 横 / 縦 (縦は実物合わせで 12.5→13.5)
 CAM_HOLE_LOW = 7.5                         # レンズ中心 → コネクタと反対側の穴列 (標準のセンサ位置。上の列は DY-7.5 = 6.0)
 CAM_HOLES = [(x, sy * CAM_HOLE_DX / 2) for x in (-CAM_HOLE_LOW, CAM_HOLE_DY - CAM_HOLE_LOW) for sy in (-1, 1)]   # 横向き: +X がコネクタ側
-POSTS = [(-44.5, 0.0), (44.5, 0.0), (-2.0, 15.2), (-2.0, -15.2), (14.0, 15.2), (14.0, -15.2)]   # シャーシ→裏ぶたの突っ張り柱
-POST_R = 2.0
 
 HEX_AF, HEX_WALL, HC_BORDER, HC_CLR = 6.0, 1.0, 2.5 + LIP, 0.1
 HC_POCKET, HC_TAPER = 4.0, 20.0     # 六角のくぼみの深さ / 壁の傾き。表と裏から互い違いに彫り、重なった所だけ貫通する
-XIAO_W, XIAO_T = 17.8, 1.2
-XIAO_X, XIAO_Y = 14.0, 4.5         # XIAO も寝かせる (基板の中心。部品面が上)
-GROVE_W, GROVE_H, GROVE_X, GROVE_Y = 35.0, 25.0, 13.5, -5.0   # 寝かせて置く (35 が横, 25 が奥行き, 基板の中心)
-BOARD_T = 1.6
+# XIAO ESP32S3 (21 x 17.8): 板を水平に寝かせ、Type-C を真後ろへ。部品面が下、ピン/配線が上。
+XIAO_W, XIAO_L, XIAO_T = 17.8, 21.0, 1.2
+XIAO_X, XIAO_Y = 32.2, -2.5        # 基板の中心 (x) / 板厚の中心 (y)
+XIAO_USB_OUT = 1.5                 # Type-C の金属の口が基板の端から出る量 → 口が裏ぶたの外面とそろう
+XIAO_Z1 = D - XIAO_USB_OUT         # 基板の Type-C 側の端
+XIAO_Z0 = XIAO_Z1 - XIAO_L         # 反対側 (アンテナ側) の端
+USB_W, USB_H = 9.3, 3.6            # 裏ぶたの Type-C 穴 (口 8.94 x 3.26 に片側 0.17)
+USB_Y = XIAO_Y - XIAO_T / 2 - 3.26 / 2
+XIAO_GRIP = 1.8                    # 反対端を受けに差し込む深さ
+# Grove Vision AI V2 (40 x 20 x 1.2, KiCad 図面より): 正面と平行に立て、裏面 (Grove コネクタ) を裏ぶた側へ。
+# USB-C/Grove の端が左、カメラ用 FPC コネクタの端が右。
+VIS_L, VIS_H, VIS_T = 40.0, 20.0, 1.2
+VIS_X0 = -28.0                     # 基板の左端
+VIS_Z0 = 28.0                      # 基板の表 (部品面, カメラ側) の位置。裏面〜裏ぶたの間は 5.8mm (Grove コネクタ)
+VIS_RAIL = (2.0, 24.0)             # レールがつかむ範囲 (基板の左端から)。ボタン・FPC コネクタを避ける
+VIS_LIP = 0.6
 TILT = 10.0
 FOOT_W, FOOT_D, FOOT_T = 54.0, 38.0, 4.0
 NECK_W, NECK_D, NECK_H = 30.0, 22.0, 6.5
 STAND_SCREW_X = 8.0
 STAND_SCREW_Y = -7.5    # スタンドねじを後ろ寄りに (横向きのカメラ基板の下を避ける)
 PAD_Z0, PAD_Z1 = 24.4, 30.4
-PAD_T = 4.0
+PAD_T = 2.6             # 下のレールを避けるため薄め (ねじは壁 2.4 + 受け 2.6 = 5mm に効く)
 
 
 def slot(w, h, z=0.0):
@@ -82,18 +94,13 @@ def stad(off, z=0.0):
     return slot(W + 2 * off, H + 2 * off, z)
 
 
-def col_positions():
-    """裏ぶたねじの柱: 両端の中央に1本ずつ (x, y, 壁の向き[deg])"""
-    return [(sx * (W / 2 - COL_OFF), 0.0, 0.0 if sx > 0 else 180.0) for sx in (-1, 1)]
-
-
-def lug_positions():
-    """留め耳のねじ位置 (x, y, 外向きの角度[deg])"""
-    cx, r = (W - H) / 2, H / 2 - LUG_IN
-    out = []
-    for a in (LUG_ANG, -LUG_ANG, 180 - LUG_ANG, 180 + LUG_ANG):
-        c, sn = math.cos(math.radians(a)), math.sin(math.radians(a))
-        out.append(((cx if c > 0 else -cx) + r * c, r * sn, a))
+def ts_positions():
+    """通しねじ M2.5x25 の位置 (x, y, 壁へ向かう角度[deg])"""
+    cx = (W - H) / 2
+    out = [(TS_STRAIGHT[0], sy * TS_STRAIGHT[1], 90.0 * sy) for sy in (1, -1)]
+    for sg in (1, -1):
+        a = math.radians(TS_CAP_ANG * sg)
+        out.append((-cx + TS_CAP_R * math.cos(a), TS_CAP_R * math.sin(a), TS_CAP_ANG * sg))
     return out
 
 
@@ -146,18 +153,13 @@ def make_skin():
     b = b.union(notches(LOBE_R, RING_T - ACR_RECESS).translate((0, 0, ACR_RECESS)))
     b = b.cut(notches(PILOT_M2 / 2, 7.0).translate((0, 0, RING_T - 7.0)))
     b = b.cut(notches(2.2, FRAME_T + 4.0).translate((0, 0, RING_T)))           # ねじ頭の逃げ
-    xw = COL_OFF - WALL
-    for x, y, ang in col_positions():                       # 裏ぶたねじ M2.5 の柱 (外装後の内壁, 割り面から立つ)
-        h = D - COVER_T - ZS
+    h = D - COVER_T - ZS
+    for x, y, ang in ts_positions():                        # 通しねじの柱 (外装後の内壁, 割り面=印刷の底面から立つ)
         col = cq.Workplane("XY").workplane(offset=ZS).circle(COL_D / 2).extrude(h)
-        rib = cq.Workplane("XY").workplane(offset=ZS).center((xw + 1.2) / 2, 0).rect(xw + 1.2, 2.6).extrude(h)
+        rib = cq.Workplane("XY").workplane(offset=ZS).center(4.0, 0).rect(8.0, 2.6).extrude(h)
         b = b.union(col.union(rib).rotate((0, 0, 0), (0, 0, 1), ang).translate((x, y, 0)))
-        b = b.cut(cq.Workplane("XY").workplane(offset=D - COVER_T - 12).center(x, y).circle(PILOT_M25 / 2).extrude(12))
-    for x, y, ang in lug_positions():                       # 留め耳 (割り面=印刷の底面から立つ)
-        ln = LUG_IN - WALL + 0.4 + 2.4
-        tab = cq.Workplane("XY").workplane(offset=ZS).center(ln / 2 - 2.4, 0).rect(ln, LUG_W).extrude(LUG_T)
-        b = b.union(tab.rotate((0, 0, 0), (0, 0, 1), ang).translate((x, y, 0)))
-        b = b.cut(cq.Workplane("XY").workplane(offset=ZS).center(x, y).circle(CLR_M25 / 2).extrude(LUG_T))
+    b = b.cut(cq.Workplane("XY").workplane(offset=ZS).pushPoints([(x, y) for x, y, _ in ts_positions()])
+              .circle(CLR_M25 / 2).extrude(h))
     b = b.union(cq.Workplane("XY").workplane(offset=PAD_Z0)   # スタンドねじの受け (底の壁を厚くする。下面は45°でサポート不要)
                 .center(0, -H / 2 + WALL + PAD_T / 2 - 0.05).rect(26.0, PAD_T + 0.1).extrude(PAD_Z1 - PAD_Z0))
     b = b.union(cq.Workplane("YZ").polyline([(-H / 2 + WALL - 0.05, PAD_Z0 - PAD_T), (-H / 2 + WALL - 0.05, PAD_Z0),
@@ -189,12 +191,18 @@ def make_chassis():
     f = stad(-WALL - 0.3, z0).extrude(FRAME_T)
     f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(LED_X + 2, 0).rect(8.8, 5.0).extrude(FRAME_T))
     f = f.cut(notches(1.2, FRAME_T).translate((0, 0, z0)))    # 外装前に留める M2 の通し穴
-    f = f.cut(cq.Workplane("XY").workplane(offset=z0)        # 寝かせた Grove 基板の先端の逃がし (黒印刷の裏で見えない)
-              .center(GROVE_X, GROVE_Y + 1.6).rect(GROVE_W + 1.2, BOARD_T + 4.6).extrude(FRAME_T))
     zt = z0 + FRAME_T
-    for x, y, _ in lug_positions():                           # 外装後の耳を受ける低いボス (M2.5)
+    for x, y, _ in ts_positions():                            # 通しねじを受ける低いボス (M2.5 下穴。前の面には抜かない)
         f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(3.0).extrude(ZS - 0.1 - zt))
-        f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(x, y).circle(PILOT_M25 / 2).extrude(ZS - z0))
+        f = f.cut(cq.Workplane("XY").workplane(offset=z0 + 0.8).center(x, y).circle(PILOT_M25 / 2).extrude(ZS - z0))
+    f = f.cut(notches(2.2, 10.0).translate((0, 0, zt)))       # M2 ねじ頭とドライバーの通り道
+    # XIAO の反対端 (アンテナ側) の受け: 中央 8mm だけをはさむ溝。角の部品 (アンテナ端子) には触れない
+    bz1 = XIAO_Z0 + XIAO_GRIP
+    blk = cq.Workplane("XY").workplane(offset=zt).center(XIAO_X, XIAO_Y).rect(8.0, XIAO_T + 0.4 + 4.0).extrude(bz1 - zt)
+    blk = blk.cut(cq.Workplane("XY").workplane(offset=XIAO_Z0 - 0.2).center(XIAO_X, XIAO_Y).rect(8.0, XIAO_T + 0.4).extrude(5))
+    blk = blk.cut(cq.Workplane("YZ").polyline([(XIAO_Y - 1.6, bz1 + 0.01), (XIAO_Y + 1.6, bz1 + 0.01), (XIAO_Y, bz1 - 1.6)])
+                  .close().extrude(4.0, both=True))            # 差し込み口の面取り
+    f = f.union(blk)
     for dx, dy in CAM_HOLES:
         f = f.union(cq.Workplane("XY").workplane(offset=zt).center(CAM_X + dx, CAM_Y + dy).circle(2.4).extrude(CAM_STANDOFF))
     for dx, dy in CAM_HOLES:
@@ -229,19 +237,39 @@ def make_honeycomb():
 def make_cover():
     z0 = D - COVER_T
     c = stad(-COVER_OFF - 0.2, z0).extrude(COVER_T)
-    for x, y, _ in col_positions():
-        c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(x, y).circle(CLR_M25 / 2).extrude(COVER_T))
-    c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(XIAO_X, XIAO_Y + 2.2).slot2D(13.5, 8.0, 0).extrude(COVER_T))   # USB-C
-    # 基板は寝かせて、左右の柱の溝に差し込む (溝は奥行き方向)
-    for bx, by, bw, ln in ((XIAO_X, XIAO_Y, XIAO_W, 12.0), (GROVE_X, GROVE_Y, GROVE_W, 10.0)):
-        for sx in (-1, 1):
-            post = cq.Workplane("XY").workplane(offset=z0 - ln).center(bx + sx * (bw / 2 + 0.95), by - 0.5).rect(3.5, 5.0).extrude(ln)
-            groove = (cq.Workplane("XY").workplane(offset=z0 - ln)
-                      .center(bx + sx * (bw / 2 - 0.3), by).rect(1.001, BOARD_T + 0.3).extrude(ln))
-            c = c.union(post).cut(groove)
-    vents = [(-32.0 + 4.0 * i, y) for y in (-8.0, -4.5, 4.5, 8.0) for i in range(7)]      # カメラの後ろ側
+    pts = [(x, y) for x, y, _ in ts_positions()]
+    c = c.cut(cq.Workplane("XY").workplane(offset=z0).pushPoints(pts).circle(CLR_M25 / 2).extrude(COVER_T))
+    c = c.cut(cq.Workplane("XY").workplane(offset=D - TS_HEAD_D).pushPoints(pts).circle(TS_HEAD_R).extrude(TS_HEAD_D))
+    # XIAO: Type-C の口がぴったり通る穴。内側に基板の端 1.5mm が入るくぼみ (抜く力はくぼみの底、差す力はシャーシの受けで止まる)
+    c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(XIAO_X, USB_Y).slot2D(USB_W, USB_H, 0).extrude(COVER_T))
+    pz = XIAO_Z1 + 0.1 - z0
+    c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(XIAO_X, XIAO_Y).rect(XIAO_W + 0.6, XIAO_T + 0.6).extrude(pz))
+    yb = XIAO_Y - XIAO_T / 2
+    c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(XIAO_X, yb - 1.75).rect(15.2, 3.5).extrude(pz))   # 口の両脇のボタン
+    # Vision AI V2: 長い辺を上下のレールの溝に、右から左へすべらせて入れる。左端に止め。溝は奥で少し狭くなり軽く噛む。
+    zb = VIS_Z0 + VIS_T                       # 基板の裏面
+    x0, x1 = VIS_X0 + VIS_RAIL[0], VIS_X0 + VIS_RAIL[1]
+    for sy in (-1, 1):
+        ye = sy * VIS_H / 2
+        rail = (cq.Workplane("XY").workplane(offset=VIS_Z0 - 0.8)
+                .center((x0 + x1) / 2, ye + sy * (0.15 + 1.45 - VIS_LIP) / 2).rect(x1 - x0, 0.15 + 1.45 + VIS_LIP).extrude(z0 - VIS_Z0 + 0.8))
+        gl = x1 - x0 + 0.02
+        groove = (cq.Workplane("YZ").workplane(offset=x0 - 0.01)
+                  .polyline([(ye - sy * (VIS_LIP + 0.01), VIS_Z0 - 0.15), (ye + sy * 0.15, VIS_Z0 - 0.15),
+                             (ye + sy * 0.15, zb + 0.15), (ye - sy * (VIS_LIP + 0.01), zb + 0.15)]).close().extrude(gl))
+        wedge = None                                                        # 左の 4mm だけ溝を 1.5→1.26 に絞る (表裏から 0.12 ずつ)
+        for zw in (VIS_Z0 - 0.15, zb + 0.03):
+            k = (cq.Workplane("XY").workplane(offset=zw)
+                 .center(x0 + 2.0, ye - sy * (VIS_LIP / 2 - 0.08)).rect(4.0, VIS_LIP + 0.15).extrude(0.12))
+            wedge = k if wedge is None else wedge.union(k)
+        stop = (cq.Workplane("XY").workplane(offset=VIS_Z0 - 0.8)
+                .center(VIS_X0 - 0.2 - 0.6, ye + sy * (0.15 + 1.45 / 2 - 1.0)).rect(1.2, 1.45 + 2.0).extrude(z0 - VIS_Z0 + 0.8))
+        link = (cq.Workplane("XY").workplane(offset=VIS_Z0 - 0.8)
+                .center((VIS_X0 - 1.4 + x0) / 2, ye + sy * (0.15 + 1.45 / 2)).rect(x0 - VIS_X0 + 1.4, 1.45).extrude(z0 - VIS_Z0 + 0.8))
+        c = c.union(rail.cut(groove).union(wedge)).union(stop).union(link)
+    vents = [(-22.0 + 5.0 * i, y) for y in (-5.0, 0.0, 5.0) for i in range(7)]
     c = c.cut(cq.Workplane("XY").workplane(offset=z0).pushPoints(vents).circle(1.0).extrude(COVER_T))
-    return c
+    return c.intersect(stad(-COVER_OFF - 0.2, 0).extrude(D))
 
 
 def _tw():
@@ -384,12 +412,26 @@ def dummies():
     zc = RING_T + FRAME_T + CAM_STANDOFF
     z0 = D - COVER_T
     box = lambda x0, x1, y0, y1, za, zb: cq.Workplane("XY").workplane(offset=za).center((x0 + x1) / 2, (y0 + y1) / 2).rect(x1 - x0, y1 - y0).extrude(zb - za)
-    t = BOARD_T / 2
+    zb = VIS_Z0 + VIS_T
+    vx = lambda u: VIS_X0 + u                  # 基板の左端からの距離 → x
+    vision = (box(vx(0), vx(VIS_L), -VIS_H / 2, VIS_H / 2, VIS_Z0, zb)
+              .union(box(vx(0.1), vx(10.7), -5.2, 5.2, zb, zb + 5.3))            # Grove コネクタ (裏, 横向き)
+              .union(box(vx(-8.0), vx(0.1), -5.0, 5.0, zb + 0.4, zb + 5.0))      # Grove プラグ + 線の出はじめ
+              .union(box(vx(11.0), vx(31.0), -6.0, 6.0, zb, zb + 2.0))           # フラッシュ / SD スロット (裏)
+              .union(box(vx(-0.5), vx(6.3), -4.6, 4.6, VIS_Z0 - 3.3, VIS_Z0))    # USB-C (表)
+              .union(box(vx(6.5), vx(25.0), -6.5, 6.5, VIS_Z0 - 1.5, VIS_Z0))    # チップ類 (表)
+              .union(box(vx(25.8), vx(29.2), -9.8, 9.8, VIS_Z0 - 2.0, VIS_Z0))   # BOOT / RST ボタン
+              .union(box(vx(31.5), vx(36.8), -11.2, 11.2, VIS_Z0 - 2.0, VIS_Z0)))  # カメラ用 FPC コネクタ
+    yb, yt = XIAO_Y - XIAO_T / 2, XIAO_Y + XIAO_T / 2
+    xiao = (box(XIAO_X - 8.9, XIAO_X + 8.9, yb, yt, XIAO_Z0, XIAO_Z1)
+            .union(box(XIAO_X - 6.2, XIAO_X + 6.2, yb - 3.3, yb, XIAO_Z0 + 2.5, XIAO_Z1 - 7.0))      # シールド缶など (下面)
+            .union(cq.Workplane("XY").workplane(offset=XIAO_Z1 - 6.0).center(XIAO_X, USB_Y).slot2D(8.94, 3.26, 0).extrude(D - XIAO_Z1 + 6.0))   # Type-C の口
+            .union(box(XIAO_X - 7.3, XIAO_X + 7.3, yb - 1.5, yb, XIAO_Z1 - 3.0, XIAO_Z1))             # 口の両脇のボタン
+            .union(box(XIAO_X - 8.9, XIAO_X - 6.3, yt, yt + 12.0, XIAO_Z0 + 2.0, XIAO_Z1 - 6.0))      # ピンと配線 (上へ 12mm)
+            .union(box(XIAO_X + 6.3, XIAO_X + 8.9, yt, yt + 12.0, XIAO_Z0 + 2.0, XIAO_Z1 - 6.0))
+            .union(box(XIAO_X - 8.9, XIAO_X + 8.9, yt, yt + 2.5, XIAO_Z0 + 2.0, XIAO_Z1 - 2.0)))     # はんだの山 (上面)
     return {"d_camera": box(CAM_X - 9.5, CAM_X + 14.5, CAM_Y - 12.5, CAM_Y + 12.5, zc, zc + 1.6 + 1.5),      # 基板 + 裏のコネクタ
-            "d_grove": box(GROVE_X - 17.5, GROVE_X + 17.5, GROVE_Y - t, GROVE_Y + t, z0 - 25.0, z0)
-            .union(box(GROVE_X - 16.5, GROVE_X + 16.5, GROVE_Y, GROVE_Y + t + 3.0, z0 - 25.0, z0)),           # 部品 3mm (上面)
-            "d_xiao": box(XIAO_X - 8.9, XIAO_X + 8.9, XIAO_Y - 0.6, XIAO_Y + 0.6, z0 - 21.0, z0)
-            .union(box(XIAO_X - 7.9, XIAO_X + 7.9, XIAO_Y, XIAO_Y + 0.6 + 3.3, z0 - 21.0, z0))}
+            "d_vision": vision, "d_xiao": xiao}
 
 
 def build_all():
@@ -435,7 +477,7 @@ def main():
     loc = dict(p)
     loc["neck"], loc["foot"] = to_local(p["neck"]), to_local(p["foot"])
     for variant in (["skin_front", "skin_rear"],):
-        names = variant + ["chassis", "hc", "cover", "acrylic", "neck", "foot", "d_camera", "d_grove", "d_xiao"]
+        names = variant + ["chassis", "hc", "cover", "acrylic", "neck", "foot", "d_camera", "d_vision", "d_xiao"]
         for i in range(len(names)):
             for j in range(i + 1, len(names)):
                 v = loc[names[i]].intersect(loc[names[j]]).val().Volume()
