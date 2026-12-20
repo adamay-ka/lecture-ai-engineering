@@ -48,11 +48,14 @@ TR_PITCH = (ACR_H / 2 - CLEAR_BORDER) / (TR_ROWS * math.sqrt(3) / 2 + 1 / math.s
 TR_X0 = round(0.0 / TR_PITCH) * TR_PITCH      # ここまで全面透明 (網点の格子に合わせる)
 TR_X1 = TR_X0 + 12.0               # ここで真っ黒
 TR_MIN, TR_MAX = 0.15, 0.74        # 抜きの最小・最大比率 (黒線の最小幅 約0.3mm)
-CAM_X, CAM_Y = -17.5, -0.5          # レンズ中心 (左の柱を避けて透明部の中央よりやや右)
-LENS_HOLE = 15.0
+CAM_X, CAM_Y = -15.5, 0.0   # カメラは 90° 回して横向き (FPC コネクタが正面から見て右 = +X 側)          # レンズ中心 (左の柱を避けて透明部の中央よりやや右)
+LENS_HOLE = 19.0       # 魚眼レンズの頭 (写真から約 17.3mm) が通る径
+LENS_RING = 1.0        # ハニカムのレンズまわりのリング幅
 CAM_LENS_H = 14.0     # ★基板表面→レンズ先端。実物を測って合わせる
 CAM_STANDOFF = max(2.0, (ACR_RECESS + ACR_T + 0.6) + CAM_LENS_H - (RING_T + FRAME_T))
-CAM_HOLES = [(-10.5, 0.0), (10.5, 0.0), (-10.5, 12.5), (10.5, 12.5)]
+CAM_HOLE_DX, CAM_HOLE_DY = 21.0, 13.5      # 取付穴の間隔 横 / 縦 (縦は実物合わせで 12.5→13.5)
+CAM_HOLE_LOW = 7.5                         # レンズ中心 → コネクタと反対側の穴列 (標準のセンサ位置。上の列は DY-7.5 = 6.0)
+CAM_HOLES = [(x, sy * CAM_HOLE_DX / 2) for x in (-CAM_HOLE_LOW, CAM_HOLE_DY - CAM_HOLE_LOW) for sy in (-1, 1)]   # 横向き: +X がコネクタ側
 POSTS = [(-44.5, 0.0), (44.5, 0.0), (-2.0, 15.2), (-2.0, -15.2), (14.0, 15.2), (14.0, -15.2)]   # シャーシ→裏ぶたの突っ張り柱
 POST_R = 2.0
 
@@ -64,8 +67,10 @@ GROVE_W, GROVE_H, GROVE_X, GROVE_Y = 35.0, 25.0, 13.5, -5.0   # 寝かせて置�
 BOARD_T = 1.6
 TILT = 10.0
 FOOT_W, FOOT_D, FOOT_T = 54.0, 38.0, 4.0
-NECK_W, NECK_D, NECK_H = 30.0, 20.0, 6.5
+NECK_W, NECK_D, NECK_H = 30.0, 22.0, 6.5
 STAND_SCREW_X = 8.0
+STAND_SCREW_Y = -7.5    # スタンドねじを後ろ寄りに (横向きのカメラ基板の下を避ける)
+PAD_Z0, PAD_Z1 = 24.4, 30.4
 PAD_T = 4.0
 
 
@@ -114,7 +119,7 @@ def stand_cutters():
     def cyl(d):
         c = None
         for sx in (-1, 1):
-            k = (cq.Workplane("XY").workplane(offset=FOOT_T + NECK_H - 3).center(sx * STAND_SCREW_X, 0)
+            k = (cq.Workplane("XY").workplane(offset=FOOT_T + NECK_H - 3).center(sx * STAND_SCREW_X, STAND_SCREW_Y)
                  .circle(d / 2).extrude(11.5))
             c = k if c is None else c.union(k)
         return to_local(c)
@@ -153,8 +158,10 @@ def make_skin():
         tab = cq.Workplane("XY").workplane(offset=ZS).center(ln / 2 - 2.4, 0).rect(ln, LUG_W).extrude(LUG_T)
         b = b.union(tab.rotate((0, 0, 0), (0, 0, 1), ang).translate((x, y, 0)))
         b = b.cut(cq.Workplane("XY").workplane(offset=ZS).center(x, y).circle(CLR_M25 / 2).extrude(LUG_T))
-    b = b.union(cq.Workplane("XY").workplane(offset=ZS)     # スタンドねじの受け (底の壁を厚くする)
-                .center(0, -H / 2 + WALL + PAD_T / 2 - 0.05).rect(26.0, PAD_T + 0.1).extrude(28 - ZS))
+    b = b.union(cq.Workplane("XY").workplane(offset=PAD_Z0)   # スタンドねじの受け (底の壁を厚くする。下面は45°でサポート不要)
+                .center(0, -H / 2 + WALL + PAD_T / 2 - 0.05).rect(26.0, PAD_T + 0.1).extrude(PAD_Z1 - PAD_Z0))
+    b = b.union(cq.Workplane("YZ").polyline([(-H / 2 + WALL - 0.05, PAD_Z0 - PAD_T), (-H / 2 + WALL - 0.05, PAD_Z0),
+                                             (-H / 2 + WALL + PAD_T, PAD_Z0)]).close().extrude(13.0, both=True))
     b = b.intersect(outer_solid())
     # 撮影ランプ φ2.0 の導光穴 (裏から φ3 LED)
     b = b.cut(cq.Workplane("XY").center(LED_X, 0).circle(1.0).extrude(RING_T))
@@ -214,7 +221,7 @@ def make_honeycomb():
     front = pockets(0.0)
     back = pockets(pitch / math.sqrt(3)).mirror("XY").translate((0, 0, HC_T))
     cutter = front.union(back).intersect(inner)
-    cutter = cutter.cut(cq.Workplane("XY").center(CAM_X, CAM_Y).circle(LENS_HOLE / 2 + 2).extrude(HC_T))
+    cutter = cutter.cut(cq.Workplane("XY").center(CAM_X, CAM_Y).circle(LENS_HOLE / 2 + LENS_RING).extrude(HC_T))
     cutter = cutter.union(cq.Workplane("XY").center(CAM_X, CAM_Y).circle(LENS_HOLE / 2).extrude(HC_T))
     return plate.cut(cutter).cut(notches(NOTCH_R + 0.1, HC_T))
 
@@ -260,8 +267,8 @@ def make_stand():
     foot = foot.faces(">Z").edges().fillet(1.5)
     for sx in (-1, 1):
         x = sx * STAND_SCREW_X
-        thru = cq.Workplane("XY").center(x, 0).circle(CLR_M25 / 2).extrude(FOOT_T + NECK_H + 6)
-        foot = foot.cut(thru).cut(cq.Workplane("XY").center(x, 0).circle(2.7).extrude(1.45, taper=45))
+        thru = cq.Workplane("XY").center(x, STAND_SCREW_Y).circle(CLR_M25 / 2).extrude(FOOT_T + NECK_H + 6)
+        foot = foot.cut(thru).cut(cq.Workplane("XY").center(x, STAND_SCREW_Y).circle(2.7).extrude(1.45, taper=45))
         neck = neck.cut(thru)
     return neck, foot
 
@@ -378,7 +385,7 @@ def dummies():
     z0 = D - COVER_T
     box = lambda x0, x1, y0, y1, za, zb: cq.Workplane("XY").workplane(offset=za).center((x0 + x1) / 2, (y0 + y1) / 2).rect(x1 - x0, y1 - y0).extrude(zb - za)
     t = BOARD_T / 2
-    return {"d_camera": box(CAM_X - 12.5, CAM_X + 12.5, CAM_Y - 9.5, CAM_Y + 14.5, zc, zc + 1.6 + 3.0),      # 基板 + 裏のコネクタ
+    return {"d_camera": box(CAM_X - 9.5, CAM_X + 14.5, CAM_Y - 12.5, CAM_Y + 12.5, zc, zc + 1.6 + 1.5),      # 基板 + 裏のコネクタ
             "d_grove": box(GROVE_X - 17.5, GROVE_X + 17.5, GROVE_Y - t, GROVE_Y + t, z0 - 25.0, z0)
             .union(box(GROVE_X - 16.5, GROVE_X + 16.5, GROVE_Y, GROVE_Y + t + 3.0, z0 - 25.0, z0)),           # 部品 3mm (上面)
             "d_xiao": box(XIAO_X - 8.9, XIAO_X + 8.9, XIAO_Y - 0.6, XIAO_Y + 0.6, z0 - 21.0, z0)

@@ -127,7 +127,7 @@ def main():
 
 # ───────── 2層アクリル (銀/黒 1.6mm): カット + レーザー彫刻 ─────────
 OUT2 = os.path.join(B.OUT, "accea_2layer")
-WIN_R = B.LENS_HOLE / 2 + 2.0      # レンズの丸窓の半径 (奥のハニカムのリングと同じ径)
+WIN_R = B.LENS_HOLE / 2 + B.LENS_RING      # レンズの丸窓の半径 (奥のハニカムのリングと同じ径)
 ENGRAVE = CMYKColor(0, 0, 0, 1)
 
 
