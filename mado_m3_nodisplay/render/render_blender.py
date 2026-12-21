@@ -115,6 +115,10 @@ def cam(name, loc, lens, f=2.8, target=(0,0,0.034)):
     return o
 cams={'front':cam('front',(0,0.37,0.065),70,f=11,target=(0,0,0.034)),'threequarter':cam('tq',(-0.24,0.30,0.12),70,f=8),'back':cam('bk',(0.25,-0.33,0.14),70,f=8),'close':cam('cl',(0.02,0.2,0.07),100,f=11,target=(0.022,0,0.037)),'backclose':cam('bc',(0.20,-0.17,0.085),110,f=11,target=(-0.012,-0.012,0.036)),
       'macro':cam('mc',(0.14,-0.13,0.115),135,f=22,target=(0.028,-0.012,0.044)),'backq':cam('bq',(0.22,-0.26,0.13),85,f=16,target=(0,0,0.036))}
+# 6 方向の図 (v_front, v_back, v_left, v_right, v_top, v_bottom): 机と壁を消し、カメラ側から照らす
+C6=(0,0,0.031); R6=0.42
+for n_,d_ in (('front',(0,1,0)),('back',(0,-1,0)),('left',(1,0,0)),('right',(-1,0,0)),('top',(0,0.001,1)),('bottom',(0,0.001,-1))):
+    cams['v_'+n_]=cam('v_'+n_,tuple(C6[i]+R6*d_[i] for i in range(3)),105,f=16,target=C6)
 for c_ in cams.values(): c_.data.dof.use_dof=False    # 全体にピントを合わせる (以前は被写界深度が浅くてぼけていた)
 sc.render.engine='CYCLES'; sc.cycles.samples=SAMPLES; sc.cycles.use_denoising=True; sc.cycles.device='CPU'
 sc.cycles.max_bounces=12; sc.cycles.transparent_max_bounces=16; sc.cycles.transmission_bounces=12
@@ -123,5 +127,14 @@ if FUZZY: sc.view_settings.exposure=-0.45
 try: sc.view_settings.view_transform='AgX'
 except Exception: pass
 for k in OUT.split(','):
+    six=k.startswith('v_')
+    for o_ in bpy.data.objects:
+        if o_.name.startswith('Plane'): o_.hide_render=six
+    w.node_tree.nodes['Background'].inputs['Strength'].default_value=0.55 if six else 0.3
+    if six:
+        l_=bpy.data.lights.new('six','AREA'); l_.size=0.35; l_.energy=22; lo_=bpy.data.objects.new('six',l_); sc.collection.objects.link(lo_)
+        cl_=cams[k].location; lo_.location=(cl_[0]*0.75+0.30,cl_[1]*0.75+0.10,cl_[2]*0.75+0.32)   # 映り込まないよう、カメラから大きく外す
+        lo_.rotation_euler=(Vector(C6)-lo_.location).to_track_quat('-Z','Y').to_euler()
     if k=='back': bpy.data.objects['wall'] if False else None
     sc.camera=cams[k]; sc.render.filepath=S+'r_'+(('fz_'+FUZZY+os.environ.get('FZ_TAG','')) if FUZZY else os.environ.get('FRONT',os.environ.get('HC','black')))+'_'+k+'.png'; bpy.ops.render.render(write_still=True)
+    if six: bpy.data.objects.remove(lo_)
