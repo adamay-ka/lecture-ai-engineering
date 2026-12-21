@@ -22,9 +22,10 @@ W, H, D = 96.0, 34.0, 38.0       # 外形 (v9: 幅 88→96。Vision 40x20 と XI
 WALL = 2.4
 BEZEL = 6.0                       # 見える縁の幅
 BACK_R = 6.0                      # 背面の丸み
-# 背面の角の形。MADO_BACK=ellipse で「立った曲線」(幅 BACK_RX x 奥行き BACK_RZ のだ円) にする比較案。
-# 面が寝ないので、側面と同じようにファジースキンが掛かる。既定は真円の R6。
-BACK_ELLIPSE = os.environ.get("MADO_BACK", "") == "ellipse"
+# 背面の角の形: 「立った曲線」(幅 BACK_RX x 奥行き BACK_RZ のだ円)。面が寝ないので、側面と同じようにファジースキンが掛かる。
+# MADO_BACK=round で以前の真円 R6 に戻せる (比較用)。
+BACK_ELLIPSE = os.environ.get("MADO_BACK", "") != "round"
+GROOVE_W, GROOVE_D = 0.8, 0.5     # 外装の継ぎ目の見せ溝 (ファジースキンで潰れない幅)
 BACK_RX, BACK_RZ = 3.5, 6.0
 FRONT_CH = 1.0
 ACR_T = float(os.environ.get("MADO_ACR_T", "3.0"))   # 前面の板厚。2層アクリル(1.6mm)版は MADO_ACR_T=1.6 python build.py
@@ -204,7 +205,7 @@ def split_skin(skin):
         s = s.union(stad(off, ZS + 1.0 + dz).extrude(1.2, taper=45))
         return s.cut(cav)
     front = skin.intersect(big(-1, ZS)).union(lap(-1.2, 0))
-    front = front.cut(stad(0, ZS - 0.3).extrude(0.3).cut(stad(-0.4, ZS - 0.3).extrude(0.3)))   # 見せ溝
+    front = front.cut(stad(0, ZS - GROOVE_W).extrude(GROOVE_W).cut(stad(-GROOVE_D, ZS - GROOVE_W).extrude(GROOVE_W)))   # 見せ溝
     rear = skin.intersect(big(ZS, D + 1)).cut(lap(-1.05, 0.15))
     return front, rear
 

@@ -30,7 +30,7 @@ pip install -r requirements.txt          # Python 3.13 で確認
 python build.py                          # → v9/print, v9/acrylic
 python render/export_for_render.py       # → render/_stl/
 HC=silver python render/render_blender.py split threequarter,close,back 64
-#   HC=silver|black : 左ハニカムの色   /  視点: front, threequarter, back, close  /  最後はサンプル数
+#   HC=silver|black : 左ハニカムの色   /  視点: front, threequarter, back, close, backclose, macro, backq  /  最後はサンプル数
 ```
 
 `build.py` の座標: X = 横幅、Y = 高さ、Z = 奥行き（Z=0 が前面）。左手系で作図しているので、
@@ -46,7 +46,8 @@ HC=silver python render/render_blender.py split threequarter,close,back 64
 - **アクリルとハニカムの外周に小さな切り欠きが 6 か所**あります（M2 のねじ受けを避けるため）。切り欠きは縁の裏に隠れます。
 - **通しねじ M2.5×25 ×4**: 裏ぶた → 外装後の柱（素通し）→ シャーシのボス、の順に 1 本で貫いて締めます。
   外装後を単独で留めるねじはありません（v8 の耳 4 か所と裏ぶたの柱 2 本は廃止）。ねじがボスに掛かる長さは約 4.4 mm。
-- **継ぎ目**は前面から 16 mm の位置。幅 0.3・深さ 0.4 mm の見せ溝。
+- **継ぎ目**は前面から 16 mm の位置。幅 0.8・深さ 0.5 mm の見せ溝（ファジースキンで潰れない幅）。
+- **背面の角**は「立った曲線」（幅 3.5 × 奥行き 6 mm のだ円）。面が寝ないので側面と同じファジースキンが掛かる。`MADO_BACK=round python build.py` で以前の真円 R6。
 - **Vision AI V2**: 正面と平行に立て、Grove コネクタのある裏面を裏ぶた側に向けます。裏ぶたの上下 2 本のレールの溝に、長い辺を横からすべらせて入れます
   （Grove 側が先頭、左端に止め）。レールが触れるのは基板の端から 2〜24 mm の範囲で、ボタンと FPC コネクタには掛かりません。
   溝は 1.5 mm、奥の 4 mm だけ 1.26 mm に絞って軽く噛ませています（基板厚 1.2 mm の想定）。
@@ -63,7 +64,7 @@ v4 までの一体版も同じ理由で組めませんでした。
 | ファイル | 部品 | 色 | 印刷の向き |
 |---|---|---|---|
 | MADO_S11_skin_front_white | 外装前（縁と側面、高さ 18 mm） | 白 | 前面が下 |
-| MADO_S12_skin_rear_white | 外装後（背面の丸み R6、通しねじの柱 4 本つき、高さ 22 mm） | 白 | 割り面が下。丸みは積層 0.08 mm 推奨 |
+| MADO_S12_skin_rear_white | 外装後（背面はだ円の角、通しねじの柱 4 本つき、高さ 22 mm） | 白 | 割り面が下 |
 | MADO_P02_chassis_black | シャーシ（板＋スタンドオフ、高さ 9.5 mm） | 黒 | 平面が下 |
 | MADO_P03_honeycomb | 立体ハニカム（**1部品**。左は透明窓の奥で見える、右は黒印刷の奥） | シルバー/ライトグレー か 黒 | 平置き |
 | MADO_P05_back_cover_darkgrey | 裏ぶた（Vision のレールつき、高さ 10.8 mm） | 濃い灰 | 外面が下。レールの内側の小さな張り出し（0.6 mm）はサポート無しで可 |
@@ -96,6 +97,15 @@ STL は印刷の向きに置き直して出力しています。
 5. 裏ぶたのレールに Vision AI V2 を横からすべらせて入れ、Grove ケーブルとカメラの FPC をつなぐ。
 6. 裏ぶたを、穴に XIAO の Type-C を通しながらかぶせ、M2.5×25 ×4 で締める。
 7. 足 → 首 → 本体底の順に M2.5×14 皿ねじ ×2。
+
+## 素材と表面仕上げ（無塗装）
+
+- 外装前・外装後: **PETG マット ホワイト**。同じスプール・同じ設定で刷る。側面に**ファジースキン**（合わせ目と内側には掛けない。Bambu Studio なら「なし（ペイント可）」でブラシ指定か「輪郭」）。
+  正面の縁は前面を下にして刷るので、梨地プレートの模様が写る。
+- ハニカム: PLA Metal（アイアングレー）。シャーシ・裏ぶた・首・足: PETG-CF（黒、焼き入れノズル）。
+- ファジースキンの模様 5 種の見た目の比較: `render/v9_fuzzy_macro.png`（拡大）、`render/v9_fuzzy_whole.png`（全体）。
+  `FUZZY=none|classic|perlin|billow|ridged|voronoi HC=silver python render/render_blender.py split macro,backq 72` で描ける
+  （`FZ_THICK` 厚み 0.2 / `FZ_POINT` 点の間隔 0.4 / `FZ_SCALE` 模様の大きさ 1.0 / `FZ_LAYER` 積層 0.16、単位 mm）。バンプによる見た目の近似で、実際の印刷結果ではない。
 
 ## 立体ハニカム
 
