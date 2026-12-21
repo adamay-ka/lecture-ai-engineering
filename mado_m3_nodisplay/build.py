@@ -22,6 +22,10 @@ W, H, D = 96.0, 34.0, 38.0       # 外形 (v9: 幅 88→96。Vision 40x20 と XI
 WALL = 2.4
 BEZEL = 6.0                       # 見える縁の幅
 BACK_R = 6.0                      # 背面の丸み
+# 背面の角の形。MADO_BACK=ellipse で「立った曲線」(幅 BACK_RX x 奥行き BACK_RZ のだ円) にする比較案。
+# 面が寝ないので、側面と同じようにファジースキンが掛かる。既定は真円の R6。
+BACK_ELLIPSE = os.environ.get("MADO_BACK", "") == "ellipse"
+BACK_RX, BACK_RZ = 3.5, 6.0
 FRONT_CH = 1.0
 ACR_T = float(os.environ.get("MADO_ACR_T", "3.0"))   # 前面の板厚。2層アクリル(1.6mm)版は MADO_ACR_T=1.6 python build.py
 VARIANT = abs(ACR_T - 3.0) > 1e-6
@@ -147,9 +151,16 @@ def stand_cutters():
 
 
 def outer_solid():
-    b = stad(0).extrude(D)
-    b = b.faces("<Z").edges().chamfer(FRONT_CH)
-    return b.faces(">Z").edges().fillet(BACK_R)
+    if not BACK_ELLIPSE:
+        b = stad(0).extrude(D)
+        b = b.faces("<Z").edges().chamfer(FRONT_CH)
+        return b.faces(">Z").edges().fillet(BACK_R)
+    k = BACK_RZ / BACK_RX                       # 真円の丸みを奥行き方向に引き伸ばして、だ円にする
+    cap = stad(0).extrude(BACK_RX + 1.0).faces(">Z").edges().fillet(BACK_RX)
+    cap = cap.val().transformGeometry(cq.Matrix([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, k, 0]]))
+    zc = D - (BACK_RX + 1.0) * k
+    b = stad(0).extrude(zc + 0.01).faces("<Z").edges().chamfer(FRONT_CH)
+    return b.union(cq.Workplane("XY").add(cap).translate((0, 0, zc)))
 
 
 # ───────── 外装 (一体の形。分割版はこれを ZS で切る) ─────────
