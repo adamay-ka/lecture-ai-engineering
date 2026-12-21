@@ -56,7 +56,7 @@ if FUZZY:
             else:
                 r=math_('SUBTRACT',1.0,math_('ABSOLUTE',f)); v=math_('MULTIPLY',r,r)   # ridged: 尖った筋
         else: v=None
-    lay=math_('MULTIPLY',math_('ABSOLUTE',math_('SINE',math_('MULTIPLY',sep.outputs['Z'],math.pi/LH))),0.035)   # 積層の筋 (山の高さ 0.035mm)
+    lay=math_('MULTIPLY',math_('ABSOLUTE',math_('SINE',math_('MULTIPLY',sep.outputs['Z'],math.pi/LH))),float(os.environ.get('FZ_RIDGE','0.035')))   # 積層の筋 (山の高さ 0.035mm)
     h=lay if v is None else math_('ADD',lay,math_('MULTIPLY',math_('SUBTRACT',v,0.5),TH))
     # 前面・背面の平らな面 (積層方向を向いた面) には掛けない
     ax=(0.0,-math.sin(math.radians(100)),math.cos(math.radians(100)))
@@ -124,4 +124,4 @@ try: sc.view_settings.view_transform='AgX'
 except Exception: pass
 for k in OUT.split(','):
     if k=='back': bpy.data.objects['wall'] if False else None
-    sc.camera=cams[k]; sc.render.filepath=S+'r_'+(('fz_'+FUZZY) if FUZZY else os.environ.get('FRONT',os.environ.get('HC','black')))+'_'+k+'.png'; bpy.ops.render.render(write_still=True)
+    sc.camera=cams[k]; sc.render.filepath=S+'r_'+(('fz_'+FUZZY+os.environ.get('FZ_TAG','')) if FUZZY else os.environ.get('FRONT',os.environ.get('HC','black')))+'_'+k+'.png'; bpy.ops.render.render(write_still=True)
