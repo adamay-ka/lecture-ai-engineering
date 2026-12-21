@@ -36,7 +36,9 @@ LIP = 1.2                         # 縁がアクリルにかぶる幅 (ポケッ
 # アクリルは発注済みの v8 の板 (78.1 x 24.1, 切り欠き 6 か所) をそのまま使う。本体は幅 96 だが、窓まわりは幅 AW=88 の
 # ときと同じ形を左へ 4mm 寄せて置く → 縁は 左 6 / 上下 6 / 右 14 mm。アクリル・ハニカム・印刷は「アクリル座標」(板の中心が原点) で作る。
 AW = 88.0                         # アクリルを決めている幅 (v8 の外形幅)
-ACR_SX = -4.0                     # アクリルの中心の位置 (本体の中心から。負 = 正面から見て左)
+ACR_SX = float(os.environ.get("MADO_ACR_SX", "-4.0"))   # アクリルの中心の位置 (本体の中心から。負 = 正面から見て左)
+# MADO_ACR_SX=0 で左右対称 (縁 左右 10 / 上下 6)。このときレンズはアクリルの中心から左へ 19.5mm になるので、
+# 透明アクリル版だけで使える (2層アクリルの丸穴 -15.5 とは合わない)。ねじは切り欠き 3 か所 + 端 1 か所の計 4+1 本。
 ACR_W, ACR_H = AW - 2 * (BEZEL - LIP) - 2 * ACR_CLR, H - 2 * (BEZEL - LIP) - 2 * ACR_CLR
 SCR_IN, LOBE_R, NOTCH_R = 4.1, 1.3, 1.5          # シャーシ留め M2: 外面からの距離 / ねじ受けのこぶ / アクリルの切り欠き
 HC_T = 5.0                        # 立体ハニカムの厚み
@@ -122,7 +124,11 @@ def clamp_positions(acr=False):
     a = math.radians(15)
     pts = ([(sx * cx, sy * r) for sx in (-1, 1) for sy in (-1, 1)]
            + [(sx * (cx + r * math.cos(a)), -r * math.sin(a)) for sx in (-1, 1)])
-    return pts if acr else [(x + ACR_SX, y) for x, y in pts]
+    if acr:
+        return pts
+    if abs(ACR_SX) < 1e-6:      # 対称版: カメラの柱に当たる左上・左下の切り欠きは使わず、左端の縁の中に 1 本足す
+        return [(cx, r), (cx, -r), pts[4], pts[5], (-41.8, 3.9)]
+    return [(x + ACR_SX, y) for x, y in pts]
 
 
 def notches(r, t, acr=False):
