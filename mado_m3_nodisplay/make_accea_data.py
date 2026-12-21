@@ -137,7 +137,7 @@ def two_layer_shapes():
     from shapely.geometry import Point, Polygon
     from shapely.ops import unary_union
     outline, _, _ = B.print_shapes()
-    window = Point(B.CAM_XA, B.CAM_Y).buffer(WIN_R, quad_segs=64)
+    window = Point(B.CAM_XA_2L, B.CAM_Y).buffer(WIN_R, quad_segs=64)
     hexes = []
     for x, y, af, merge in B.clear_hexes():
         if not merge:
@@ -173,7 +173,7 @@ def main_two_layer():
     doc = ezdxf.readfile(os.path.join(B.OUT, "acrylic", "MADO_acrylic_cut.dxf"))
     msp = doc.modelspace()
     doc.layers.add("ENGRAVE", color=5)
-    msp.add_circle((B.CAM_XA, B.CAM_Y), WIN_R, dxfattribs={"layer": "CUT"})
+    msp.add_circle((B.CAM_XA_2L, B.CAM_Y), WIN_R, dxfattribs={"layer": "CUT"})
     for h in hexes:
         msp.add_lwpolyline(list(h.exterior.coords)[:-1], close=True, dxfattribs={"layer": "ENGRAVE"})
     doc.saveas(os.path.join(OUT2, "03_cut_and_engrave.dxf"))
@@ -194,7 +194,7 @@ def main_two_layer():
 ■ 仕様
   材料      : 2層アクリル 銀/黒  厚さ 1.6 mm (表が銀、下地と断面が黒)
   仕上がり  : {b[2] - b[0]:.1f} x {b[3] - b[1]:.1f} mm の長円 (両端 R{B.ACR_H / 2:.2f}) + 外周に R{B.NOTCH_R} の半円の切り欠き 6 か所
-  開口      : レンズ用の丸穴 直径 {2 * WIN_R:.1f} mm (中心は板の中心から 左へ {-B.CAM_XA:.1f} mm, 下へ {-B.CAM_Y:.1f} mm)
+  開口      : レンズ用の丸穴 直径 {2 * WIN_R:.1f} mm (中心は板の中心から 左へ {-B.CAM_XA_2L:.1f} mm, 下へ {-B.CAM_Y:.1f} mm)
   彫刻      : 表の銀の層を六角形に彫って黒を出す。{len(hx)} 個, 対辺 {min(hx):.2f}～{max(hx):.2f} mm, ピッチ {B.TR_PITCH:.2f} mm
               (丸穴の右に並ぶ。右へ行くほど小さい)
   カット    : 外周 + 丸穴。希望公差 ±0.15 mm
