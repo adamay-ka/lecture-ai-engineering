@@ -43,7 +43,7 @@ if FUZZY:
     else:                     # つながりのあるノイズを、層ごとの高さで読む
         L.new(sep.outputs['X'],comb.inputs[0]); L.new(sep.outputs['Y'],comb.inputs[1]); L.new(math_('MULTIPLY',layer,LH),comb.inputs[2])
         if FUZZY=='voronoi':
-            t=N.new('ShaderNodeTexVoronoi'); t.voronoi_dimensions='3D'; t.feature='F1'; t.inputs['Scale'].default_value=1.0/FS
+            t=N.new('ShaderNodeTexVoronoi'); t.voronoi_dimensions='3D'; t.feature='SMOOTH_F1'; t.inputs['Smoothness'].default_value=0.12; t.inputs['Scale'].default_value=1.0/FS   # 区画の境目に細い斜面を付けて段差を描く
             L.new(comb.outputs[0],t.inputs['Vector'])
             sp=N.new('ShaderNodeSeparateColor'); L.new(t.outputs['Color'],sp.inputs[0]); v=sp.outputs[0]
         elif FUZZY!='none':
