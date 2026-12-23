@@ -50,7 +50,10 @@ COL_D = 5.2                                       # 通しねじの柱の径
 TS_STRAIGHT = (20.0, 8.4)                         # 通しねじ: 右は直線部 (x, ±y)
 TS_CAP_ANG, TS_CAP_R = 105.0, 8.5                 # 通しねじ: 左は丸みの中 (丸みの中心からの角度と半径)
 TS_HEAD_R, TS_HEAD_D = 2.5, 1.5                   # 裏ぶたのねじ頭の座ぐり (M2.5 なべ頭)
-PILOT_M25, PILOT_M2, CLR_M25 = 2.1, 1.6, 2.9
+PILOT_M25, PILOT_M2, CLR_M25 = 2.1, 1.8, 2.9          # M2 の下穴は印刷で縮むので 1.6→1.8
+CLR_M2, HEAD_M2 = 2.6, 4.6                           # M2 の通し穴 / ねじ頭とドライバーの通り道 (頭 φ3.8)
+PILOT_CAM = 2.0                                      # カメラの柱の M2 下穴。細い柱の穴は特に縮む (1.6 では入らなかった) ので設計値 2.0
+CAM_POST_R, CAM_WEB_T, CAM_WEB_DROP = 3.0, 3.0, 1.5   # カメラの柱の半径 / 柱どうしをつなぐ壁の厚み / 壁を柱の頭より下げる量
 ZS = 16.0                                         # 外装の分割位置 (前から16mm。背の高い物は全部 外装後 側に付ける)
 LED_X = W / 2 - 3.2
 
@@ -218,6 +221,8 @@ def split_skin(skin):
         return s.cut(cav)
     front = skin.intersect(big(-1, ZS)).union(lap(-1.2, 0))
     front = front.cut(stad(0, ZS - GROOVE_W).extrude(GROOVE_W).cut(stad(-GROOVE_D, ZS - GROOVE_W).extrude(GROOVE_W)))   # 見せ溝
+    # 上下の M2 ねじは壁に近く、ねじ頭とドライバーが壁の内面と合わせ目の舌に当たるので、そこだけ丸く逃がす
+    front = front.cut(notches(HEAD_M2 / 2, ZS + 3.0 - (RING_T + FRAME_T)).translate((0, 0, RING_T + FRAME_T)))
     rear = skin.intersect(big(ZS, D + 1)).cut(lap(-1.05, 0.15))
     return front, rear
 
@@ -227,12 +232,11 @@ def make_chassis():
     z0 = RING_T
     f = stad(-WALL - 0.3, z0).extrude(FRAME_T)
     f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(LED_X + 2, 0).rect(8.8, 5.0).extrude(FRAME_T))
-    f = f.cut(notches(1.2, FRAME_T).translate((0, 0, z0)))    # 外装前に留める M2 の通し穴
+    f = f.cut(notches(CLR_M2 / 2, FRAME_T).translate((0, 0, z0)))    # 外装前に留める M2 の通し穴
     zt = z0 + FRAME_T
     for x, y, _ in ts_positions():                            # 通しねじを受ける低いボス (M2.5 下穴。前の面には抜かない)
         f = f.union(cq.Workplane("XY").workplane(offset=zt).center(x, y).circle(3.0).extrude(ZS - 0.1 - zt))
         f = f.cut(cq.Workplane("XY").workplane(offset=z0 + 0.8).center(x, y).circle(PILOT_M25 / 2).extrude(ZS - z0))
-    f = f.cut(notches(2.2, 10.0).translate((0, 0, zt)))       # M2 ねじ頭とドライバーの通り道
     # XIAO の反対端 (アンテナ側) の受け: 中央 8mm だけをはさむ溝。角の部品 (アンテナ端子) には触れない
     bz1 = XIAO_Z0 + XIAO_GRIP
     blk = cq.Workplane("XY").workplane(offset=zt).center(XIAO_BLK_X, XIAO_Y).rect(XIAO_BLK_W, XIAO_T + 0.4 + 4.0).extrude(bz1 - zt)
@@ -240,11 +244,25 @@ def make_chassis():
     blk = blk.cut(cq.Workplane("YZ").polyline([(XIAO_Y - 1.6, bz1 + 0.01), (XIAO_Y + 1.6, bz1 + 0.01), (XIAO_Y, bz1 - 1.6)])
                   .close().extrude(XIAO_BLK_W / 2, both=True).translate((XIAO_BLK_X, 0, 0)))   # 差し込み口の面取り
     f = f.union(blk)
+    # カメラの柱: 細い柱 4 本だと根元から折れたので、太くして、上下それぞれ 2 本を壁でつないで 1 つの塊にする。
+    # 壁は柱の頭より CAM_WEB_DROP 低くして、カメラ基板の表の部品に触れないようにする。
     for dx, dy in CAM_HOLES:
-        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(CAM_X + dx, CAM_Y + dy).circle(2.4).extrude(CAM_STANDOFF))
+        f = f.union(cq.Workplane("XY").workplane(offset=zt).center(CAM_X + dx, CAM_Y + dy).circle(CAM_POST_R).extrude(CAM_STANDOFF))
+    cxs = sorted({CAM_X + dx for dx, _ in CAM_HOLES})
+    for sy in (-1, 1):
+        yw = CAM_Y + sy * CAM_HOLE_DX / 2
+        f = f.union(cq.Workplane("XY").workplane(offset=zt).center((cxs[0] + cxs[1]) / 2, yw)
+                    .rect(cxs[1] - cxs[0], CAM_WEB_T).extrude(CAM_STANDOFF - CAM_WEB_DROP))
+        for x in cxs:                                                           # 外側 (壁側) へ倒れ止めの三角リブ
+            g = (cq.Workplane("YZ").polyline([(yw, zt), (sy * (H / 2 - WALL - 0.3), zt), (yw, zt + CAM_STANDOFF - CAM_WEB_DROP)])
+                 .close().extrude(1.0, both=True).translate((x, 0, 0)))
+            f = f.union(g)
+    f = f.cut(notches(HEAD_M2 / 2, 10.0).translate((0, 0, zt)))       # M2 ねじ頭とドライバーの通り道 (柱を足したあとで切る)
     for dx, dy in CAM_HOLES:
-        f = f.cut(cq.Workplane("XY").workplane(offset=zt + CAM_STANDOFF - 6).center(CAM_X + dx, CAM_Y + dy)
-                  .circle(PILOT_M2 / 2).extrude(6))
+        hp = cq.Workplane("XY").workplane(offset=zt + CAM_STANDOFF - 6).center(CAM_X + dx, CAM_Y + dy)
+        f = f.cut(hp.circle(PILOT_CAM / 2).extrude(6))
+        f = f.cut(cq.Workplane("XY").workplane(offset=zt + CAM_STANDOFF).center(CAM_X + dx, CAM_Y + dy)
+                  .circle(PILOT_CAM / 2 + 0.4).extrude(-0.4, taper=45))                # 入口の面取り (ねじの食いつき)
     f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(CAM_X, CAM_Y).circle(LENS_HOLE / 2).extrude(FRAME_T + CAM_STANDOFF))
     return f
 
