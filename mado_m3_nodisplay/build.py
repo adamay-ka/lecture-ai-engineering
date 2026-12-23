@@ -94,7 +94,8 @@ VIS_RAIL = (2.0, 24.0)             # レールがつかむ範囲 (基板の左�
 VIS_LIP = 0.6                      # 爪が基板に掛かる幅
 VIS_GROOVE, VIS_PINCH = 1.75, 1.45 # 溝の幅 / 奥の 4mm の幅 (基板厚 1.2。実物で少しきつかったので 1.5→1.75, 1.26→1.45)
 VIS_GAP_Y = 0.25                   # 基板の長い辺とレールのすき間 (0.15→0.25)
-VIS_RAIL_T, VIS_FOOT = 1.45, 3.0   # レールの外壁の厚み / 土台を基板の裏へ張り出す幅 (裏面の部品は端から 3mm 以内に無い)
+VIS_RAIL_T, VIS_FOOT = 1.45, 3.0   # レールの外壁の厚み / 土台の根元を内側へ張り出す幅
+VIS_FOOT_TOP, VIS_FOOT_CLEAR = 1.2, 3.5   # 基板のすぐ裏で受ける幅 (はんだは端から約 2mm) / はんだの先を逃がす高さ
 TILT = 10.0
 FOOT_W, FOOT_D, FOOT_T = 54.0, 38.0, 4.0
 NECK_W, NECK_D, NECK_H = 30.0, 22.0, 6.5
@@ -295,8 +296,10 @@ def make_cover():
         yo = ye + sy * (VIS_GAP_Y + VIS_RAIL_T)                                   # レールの外側
         wall = box(VIS_X0 - 1.4, x1, ye + sy * VIS_GAP_Y, yo, zt, z0)              # 外側の壁 (止めまで一続き)
         lip = box(x0, x1, ye - sy * VIS_LIP, ye + sy * VIS_GAP_Y, zt, VIS_Z0 - gz)  # 基板の表に掛かる爪
-        foot = box(VIS_X0 - 1.4, x1, ye - sy * VIS_FOOT, ye + sy * VIS_GAP_Y, zb + gz, z0)   # 太い土台 (基板の裏を受ける)
-        stop = box(VIS_X0 - 1.4, VIS_X0 - 0.2, ye - sy * VIS_FOOT, yo, zt, z0)     # 左端の止め
+        # 土台は 2 段: 基板のすぐ裏は端から VIS_FOOT_TOP だけ (はんだの先を避ける)、裏ぶた寄りは VIS_FOOT まで広げて根元を太くする
+        foot = (box(VIS_X0 - 1.4, x1, ye - sy * VIS_FOOT_TOP, ye + sy * VIS_GAP_Y, zb + gz, z0)
+                .union(box(VIS_X0 - 1.4, x1, ye - sy * VIS_FOOT, ye + sy * VIS_GAP_Y, zb + gz + VIS_FOOT_CLEAR, z0)))
+        stop = box(VIS_X0 - 1.4, VIS_X0 - 0.2, ye - sy * VIS_FOOT_TOP, yo, zt, z0)     # 左端の止め
         pinch = None                                                               # 奥の 4mm だけ溝を VIS_PINCH に絞る
         for za, zc in ((VIS_Z0 - gz, VIS_Z0 - (VIS_PINCH - VIS_T) / 2), (zb + (VIS_PINCH - VIS_T) / 2, zb + gz)):
             k = box(x0, x0 + 4.0, ye - sy * VIS_LIP, ye + sy * VIS_GAP_Y, za, zc)
