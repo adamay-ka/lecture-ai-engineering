@@ -94,10 +94,9 @@ VIS_L, VIS_H, VIS_T = 40.0, 20.0, 1.2
 VIS_X0 = -28.0                     # 基板の左端
 VIS_Z0 = 28.0                      # 基板の表 (部品面, カメラ側) の位置。裏面〜裏ぶたの間は 5.8mm (Grove コネクタ)
 VIS_RAIL = (2.0, 24.0)             # レールがつかむ範囲 (基板の左端から)。ボタン・FPC コネクタを避ける
-VIS_LIP = 0.6                      # 爪が基板に掛かる幅
-VIS_GROOVE, VIS_PINCH = 2.1, 1.6 # 溝の幅 / 奥の 4mm の幅 (基板厚 1.2。実物で少しきつかったので 1.5→1.75, 1.26→1.45)
-VIS_GAP_Y = 0.5                    # 基板の長い辺とレールのすき間 (0.15→0.25)
-VIS_RAIL_T, VIS_FOOT = 1.2, 3.0   # レールの外壁の厚み / 土台の根元を内側へ張り出す幅
+VIS_GAP_Y = 0.5                    # 基板の長い辺と位置決めの壁のすき間
+VIS_RAIL_T, VIS_FOOT = 1.2, 3.0   # 壁の厚み / 土台の根元を内側へ張り出す幅
+VIS_HOLE, VIS_POST_R = (22.4, 1.75), 2.0   # 取付穴 (基板の左端から, 長い辺から。基板図面より) / 柱の半径 (SD スロットを避ける)
 VIS_FOOT_TOP, VIS_FOOT_CLEAR = 1.2, 3.5   # 基板のすぐ裏で受ける幅 (はんだは端から約 2mm) / はんだの先を逃がす高さ
 TILT = 10.0
 FOOT_W, FOOT_D, FOOT_T = 54.0, 38.0, 4.0
@@ -301,28 +300,25 @@ def make_cover():
     c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(XIAO_X, XIAO_Y).rect(XIAO_W + 0.6, XIAO_T + 0.6).extrude(pz))
     yb = XIAO_Y - XIAO_T / 2
     c = c.cut(cq.Workplane("XY").workplane(offset=z0).center(XIAO_X, yb - 1.75).rect(15.2, 3.5).extrude(pz))   # 口の両脇のボタン
-    # Vision AI V2: 長い辺を上下のレールの溝に、右から左へすべらせて入れる。左端に止め。溝は奥の 4mm だけ少し狭くして軽く噛ませる。
-    # レールは折れにくいよう、基板の裏側 (裏ぶたとの間) を内側へ VIS_FOOT だけ張り出した太い土台にしている。
-    zb = VIS_Z0 + VIS_T                       # 基板の裏面
-    gz = (VIS_GROOVE - VIS_T) / 2             # 溝と基板のすき間 (表裏それぞれ)
-    zt = VIS_Z0 - gz - 0.7                    # レールの先端 (基板の表側に掛かる爪の厚み 0.7)
+    # Vision AI V2: 基板の取付穴 2 つを M2 ねじで柱に留める (レールで挟む方式は、きつくて入らず爪も折れたのでやめた)。
+    # 基板は表側 (カメラ側) からまっすぐ置く。上下の低い壁と左端の止めは位置決めだけで、基板を挟まない。
+    zb = VIS_Z0 + VIS_T                       # 基板の裏面 = 柱と土台の上面
     x0, x1 = VIS_X0 + VIS_RAIL[0], VIS_X0 + VIS_RAIL[1]
     box = lambda xa, xb, ya, yb, za, zc: (cq.Workplane("XY").workplane(offset=za).center((xa + xb) / 2, (ya + yb) / 2)
                                            .rect(xb - xa, abs(yb - ya)).extrude(zc - za))
     for sy in (-1, 1):
         ye = sy * VIS_H / 2
-        yo = ye + sy * (VIS_GAP_Y + VIS_RAIL_T)                                   # レールの外側
-        wall = box(VIS_X0 - 1.4, x1, ye + sy * VIS_GAP_Y, yo, zt, z0)              # 外側の壁 (止めまで一続き)
-        lip = box(x0, x1, ye - sy * VIS_LIP, ye + sy * VIS_GAP_Y, zt, VIS_Z0 - gz)  # 基板の表に掛かる爪
+        yo = ye + sy * (VIS_GAP_Y + VIS_RAIL_T)
+        wall = box(VIS_X0 - 1.4, x1, ye + sy * VIS_GAP_Y, yo, VIS_Z0, z0)           # 位置決めの壁 (基板の表の高さまで)
         # 土台は 2 段: 基板のすぐ裏は端から VIS_FOOT_TOP だけ (はんだの先を避ける)、裏ぶた寄りは VIS_FOOT まで広げて根元を太くする
-        foot = (box(VIS_X0 - 1.4, x1, ye - sy * VIS_FOOT_TOP, ye + sy * VIS_GAP_Y, zb + gz, z0)
-                .union(box(VIS_X0 - 1.4, x1, ye - sy * VIS_FOOT, ye + sy * VIS_GAP_Y, zb + gz + VIS_FOOT_CLEAR, z0)))
-        stop = box(VIS_X0 - 1.4, VIS_X0 - 0.2, ye - sy * VIS_FOOT_TOP, yo, zt, z0)     # 左端の止め
-        pinch = None                                                               # 奥の 4mm だけ溝を VIS_PINCH に絞る
-        for za, zc in ((VIS_Z0 - gz, VIS_Z0 - (VIS_PINCH - VIS_T) / 2), (zb + (VIS_PINCH - VIS_T) / 2, zb + gz)):
-            k = box(x0, x0 + 4.0, ye - sy * VIS_LIP, ye + sy * VIS_GAP_Y, za, zc)
-            pinch = k if pinch is None else pinch.union(k)
-        c = c.union(wall).union(lip).union(foot).union(stop).union(pinch)
+        foot = (box(VIS_X0 - 1.4, x1, ye - sy * VIS_FOOT_TOP, ye + sy * VIS_GAP_Y, zb, z0)
+                .union(box(VIS_X0 - 1.4, x1, ye - sy * VIS_FOOT, ye + sy * VIS_GAP_Y, zb + VIS_FOOT_CLEAR, z0)))
+        stop = box(VIS_X0 - 1.4, VIS_X0 - 0.3, ye - sy * VIS_FOOT_TOP, yo, VIS_Z0, z0)   # 左端の止め
+        hx, hy = VIS_X0 + VIS_HOLE[0], sy * (VIS_H / 2 - VIS_HOLE[1])
+        post = cq.Workplane("XY").workplane(offset=zb).center(hx, hy).circle(VIS_POST_R).extrude(z0 - zb)
+        c = c.union(wall).union(foot).union(stop).union(post)
+        c = c.cut(cq.Workplane("XY").workplane(offset=zb).center(hx, hy).circle(PILOT_CAM / 2).extrude(6.5))   # M2 下穴 (裏ぶたへ 0.7 入る)
+        c = c.cut(cq.Workplane("XY").workplane(offset=zb).center(hx, hy).circle(PILOT_CAM / 2 + 0.4).extrude(0.4, taper=45))
     vents = [(-22.0 + 5.0 * i, y) for y in (-5.0, 0.0, 5.0) for i in range(7)]
     c = c.cut(cq.Workplane("XY").workplane(offset=z0).pushPoints(vents).circle(1.0).extrude(COVER_T))
     return c.intersect(stad(-COVER_OFF - 0.2, 0).extrude(D))
