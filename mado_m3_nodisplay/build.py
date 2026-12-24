@@ -53,7 +53,8 @@ TS_HEAD_R, TS_HEAD_D = 2.5, 1.5                   # 裏ぶたのねじ頭の座�
 PILOT_M25, PILOT_M2, CLR_M25 = 2.1, 1.8, 2.9          # M2 の下穴は印刷で縮むので 1.6→1.8
 CLR_M2, HEAD_M2 = 2.6, 4.6                           # M2 の通し穴 / ねじ頭とドライバーの通り道 (頭 φ3.8)
 PILOT_CAM = 2.0                                      # カメラの柱の M2 下穴。細い柱の穴は特に縮む (1.6 では入らなかった) ので設計値 2.0
-CAM_POST_R, CAM_WEB_T, CAM_WEB_DROP = 3.0, 3.0, 1.5   # カメラの柱の半径 / 柱どうしをつなぐ壁の厚み / 壁を柱の頭より下げる量
+CAM_POST_R, CAM_WEB_T, CAM_WEB_DROP = 3.0, 3.0, 6.5   # カメラの柱の半径 / 柱の間の低いリブの厚み / リブを柱の頭より下げる量 (レンズ横の突起 5〜6mm を避ける)
+CAM_RIM_T = 1.4                                       # 柱どうしをつなぐ外側の壁の厚み (カメラ基板 25mm の外を通す)
 ZS = 16.0                                         # 外装の分割位置 (前から16mm。背の高い物は全部 外装後 側に付ける)
 LED_X = W / 2 - 3.2
 
@@ -243,17 +244,21 @@ def make_chassis():
     blk = blk.cut(cq.Workplane("YZ").polyline([(XIAO_Y - 1.6, bz1 + 0.01), (XIAO_Y + 1.6, bz1 + 0.01), (XIAO_Y, bz1 - 1.6)])
                   .close().extrude(XIAO_BLK_W / 2, both=True).translate((XIAO_BLK_X, 0, 0)))   # 差し込み口の面取り
     f = f.union(blk)
-    # カメラの柱: 細い柱 4 本だと根元から折れたので、太くして、上下それぞれ 2 本を壁でつないで 1 つの塊にする。
-    # 壁は柱の頭より CAM_WEB_DROP 低くして、カメラ基板の表の部品に触れないようにする。
+    # カメラの柱: 細い柱 4 本だと根元から折れたので、太くして、上下それぞれ 2 本を 1 つの塊にする。
+    # 柱の間 (基板の真下) にはレンズ横の突起 (高さ 5〜6mm) が来るので、そこは低いリブだけにして、
+    # 高い壁はカメラ基板の外側 (シャーシの縁) を通し、柱とは三角リブでつなぐ。
     for dx, dy in CAM_HOLES:
         f = f.union(cq.Workplane("XY").workplane(offset=zt).center(CAM_X + dx, CAM_Y + dy).circle(CAM_POST_R).extrude(CAM_STANDOFF))
     cxs = sorted({CAM_X + dx for dx, _ in CAM_HOLES})
+    yedge = H / 2 - WALL - 0.3                                                   # シャーシの縁
     for sy in (-1, 1):
         yw = CAM_Y + sy * CAM_HOLE_DX / 2
         f = f.union(cq.Workplane("XY").workplane(offset=zt).center((cxs[0] + cxs[1]) / 2, yw)
                     .rect(cxs[1] - cxs[0], CAM_WEB_T).extrude(CAM_STANDOFF - CAM_WEB_DROP))
-        for x in cxs:                                                           # 外側 (壁側) へ倒れ止めの三角リブ
-            g = (cq.Workplane("YZ").polyline([(yw, zt), (sy * (H / 2 - WALL - 0.3), zt), (yw, zt + CAM_STANDOFF - CAM_WEB_DROP)])
+        f = f.union(cq.Workplane("XY").workplane(offset=zt).center((cxs[0] + cxs[1]) / 2, sy * (yedge - CAM_RIM_T / 2))
+                    .rect(cxs[1] - cxs[0] + 2 * CAM_POST_R, CAM_RIM_T).extrude(CAM_STANDOFF - 0.5))
+        for x in cxs:                                                           # 柱と外側の壁をつなぐ三角リブ
+            g = (cq.Workplane("YZ").polyline([(yw, zt), (sy * yedge, zt), (sy * yedge, zt + CAM_STANDOFF - 0.5), (yw, zt + CAM_STANDOFF - 1.5)])
                  .close().extrude(1.0, both=True).translate((x, 0, 0)))
             f = f.union(g)
     f = f.cut(notches(HEAD_M2 / 2, 10.0).translate((0, 0, zt)))       # M2 ねじ頭とドライバーの通り道 (柱を足したあとで切る)
