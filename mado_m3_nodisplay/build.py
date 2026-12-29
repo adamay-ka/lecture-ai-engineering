@@ -15,7 +15,7 @@ import os
 import cadquery as cq
 import ezdxf
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v9")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v10")
 
 # ───────── パラメータ [mm] ─────────
 W, H, D = 96.0, 34.0, 38.0       # 外形 (v9: 幅 88→96。Vision 40x20 と XIAO を実寸で入れるため)
@@ -35,11 +35,11 @@ ACR_CLR, ACR_RECESS = 0.15, 1.4      # ACR_RECESS = 前の縁(リップ)の厚�
 LIP = 1.2                         # 縁がアクリルにかぶる幅 (ポケットは窓より片側 LIP 大きい)
 # アクリルは発注済みの v8 の板 (78.1 x 24.1, 切り欠き 6 か所) をそのまま使う。本体は幅 96 だが、窓まわりは幅 AW=88 の
 # ときと同じ形を左へ 4mm 寄せて置く → 縁は 左 6 / 上下 6 / 右 14 mm。アクリル・ハニカム・印刷は「アクリル座標」(板の中心が原点) で作る。
-AW = 88.0                         # アクリルを決めている幅 (v8 の外形幅)
+AW = W                            # 最終版 (v10): アクリルを本体幅いっぱいに戻し、縁を全周同じ幅にする。v9 までは発注済みアクリルに合わせた 88
 # アクリルの中心の位置 (本体の中心から。負 = 正面から見て左)。
 # 透明 3mm 版は 0 = 左右対称 (縁 左右 10 / 上下 6)。レンズはアクリルの中心から左へ 19.5mm (透明部の中)。ねじは 5 本。
 # 2層 1.6mm 版は板の丸穴 (-15.5) にレンズを合わせるため -4 (縁 左 6 / 右 14)。MADO_ACR_SX で上書きできる。
-ACR_SX = float(os.environ.get("MADO_ACR_SX", "-4.0" if VARIANT else "0"))
+ACR_SX = float(os.environ.get("MADO_ACR_SX", "0"))   # 最終版はずらさない
 ACR_W, ACR_H = AW - 2 * (BEZEL - LIP) - 2 * ACR_CLR, H - 2 * (BEZEL - LIP) - 2 * ACR_CLR
 SCR_IN, LOBE_R, NOTCH_R = 4.1, 1.3, 1.5          # シャーシ留め M2: 外面からの距離 / ねじ受けのこぶ / アクリルの切り欠き
 HC_T = 5.0                        # 立体ハニカムの厚み
@@ -70,7 +70,7 @@ TR_X1 = TR_X0 + 12.0               # ここで真っ黒
 TR_MIN, TR_MAX = 0.15, 0.74        # 抜きの最小・最大比率 (黒線の最小幅 約0.3mm)
 CAM_X, CAM_Y = -19.5, 0.0   # カメラは 90° 回して横向き (FPC コネクタが正面から見て右 = +X 側)          # レンズ中心 (左の柱を避けて透明部の中央よりやや右)
 CAM_XA = CAM_X - ACR_SX   # アクリル座標でのレンズ中心 (対称版 -19.5 / 2層版 -15.5)
-CAM_XA_2L = CAM_X + 4.0   # 2層アクリルの丸穴の位置 (発注データと同じ -15.5)
+CAM_XA_2L = CAM_XA        # 2層アクリルの丸穴の位置 (最終版は透明版と同じ)
 LENS_HOLE = 19.0       # 魚眼レンズの頭 (写真から約 17.3mm) が通る径
 LENS_RING = 1.0        # ハニカムのレンズまわりのリング幅
 CAM_LENS_H = 14.0     # ★基板表面→レンズ先端。実物を測って合わせる
@@ -114,7 +114,7 @@ NECK_H = 6.5 + abs(STAND_SCREW_Y) * (math.tan(math.radians(TILT)) - math.tan(mat
 # 外装前から後ろへ伸ばした舌 (壁の厚みの中) と外装後の壁を、外から M2 ねじで貫き、内側のナットで締める。
 # 位置 (x, 外向きの角度): 底面 2 か所 (1 つは首の下に隠れる) + 左下の丸い所 1 か所
 JT_W, JT_H, JT_Z, JT_HOLE = 7.0, 5.0, 3.0, 2.3
-JOINTS = [("flat", 2.0, -90.0), ("flat", 27.0, -90.0), ("cap", -1, -125.0)]
+JOINTS = [("flat", 2.0, -90.0), ("flat", 25.5, -90.0), ("cap", -1, -125.0)]
 # ── 裏ぶたを留める M2 ねじ + ナット: 外装後の柱を四角く太らせ、横からナットを差す溝を付ける ──
 COLB_W, NUT_W, NUT_T, NUT_DEPTH = 6.0, 4.2, 1.9, 2.2     # 柱の幅 / ナット溝の幅 (M2 ナット対辺 4.0) / 溝の厚み / 柱の上面から溝まで
 PAD_T = 2.6             # 下のレールを避けるため薄め (ねじは壁 2.4 + 受け 2.6 = 5mm に効く)
@@ -147,7 +147,7 @@ def clamp_positions(acr=False):
            + [(sx * (cx + r * math.cos(a)), -r * math.sin(a)) for sx in (-1, 1)])
     if acr:
         return pts
-    if abs(ACR_SX) < 1e-6:      # 対称版: カメラの柱に当たる左上・左下の切り欠きは使わず、左端の縁の中に 1 本足す
+    if abs(ACR_SX) < 1e-6 and AW < W - 1e-6:      # v9 の対称版 (幅 88 のアクリルを幅 96 の本体に入れる場合): カメラの柱に当たる左上・左下の切り欠きは使わず、左端の縁の中に 1 本足す
         return [(cx, r), (cx, -r), pts[4], pts[5], (-41.8, 3.9)]
     return [(x + ACR_SX, y) for x, y in pts]
 
