@@ -54,6 +54,8 @@ PILOT_M25, PILOT_M2, CLR_M25 = 2.1, 1.8, 2.9          # M2 の下穴は印刷で
 CLR_M2, HEAD_M2 = 2.6, 4.6                           # M2 の通し穴 / ねじ頭とドライバーの通り道 (頭 φ3.8)
 PILOT_CAM = 2.0                                      # カメラの柱の M2 下穴。細い柱の穴は特に縮む (1.6 では入らなかった) ので設計値 2.0
 CAM_POST_R, CAM_WEB_T, CAM_WEB_DROP = 3.0, 3.0, 6.5   # カメラの柱の半径 / 柱の間の低いリブの厚み / リブを柱の頭より下げる量 (レンズ横の突起 5〜6mm を避ける)
+WIRE_COMB, WIRE_COMB_X = (5.0, 4.1, 7.0), (-2.0, 12.0)   # 線のくし (長さ, 奥行き, 高さ) / 置く位置 x
+FPC_TUCK_W, FPC_TUCK_X = 17.2, (10.0, 16.0)             # フラットケーブル (幅 16) をしまうかぎの内幅 / x の範囲
 CAM_RIM_T = 1.4                                       # 柱どうしをつなぐ外側の壁の厚み (カメラ基板 25mm の外を通す)
 ZS = 16.0                                         # 外装の分割位置 (前から16mm。背の高い物は全部 外装後 側に付ける)
 LED_X = W / 2 - 3.2
@@ -315,6 +317,20 @@ def make_chassis():
             g = (cq.Workplane("YZ").polyline([(yw, zt), (sy * yedge, zt), (sy * yedge, zt + CAM_STANDOFF - 0.5), (yw, zt + CAM_STANDOFF - 1.5)])
                  .close().extrude(1.0, both=True).translate((x, 0, 0)))
             f = f.union(g)
+    # ── 配線ガイド ──
+    # (1) 線のくし: 上の縁に沿って Grove の線やジャンパー線を上から押し込む溝 (幅 1.8、口だけ 1.4 に絞って抜け止め)
+    yc0, yc1 = H / 2 - WALL - 0.3 - WIRE_COMB[1], H / 2 - WALL - 0.3
+    for x in WIRE_COMB_X:
+        blk = cq.Workplane("XY").workplane(offset=zt).center(x, (yc0 + yc1) / 2).rect(WIRE_COMB[0], yc1 - yc0).extrude(WIRE_COMB[2])
+        blk = blk.cut(cq.Workplane("XY").workplane(offset=zt).center(x, (yc0 + yc1) / 2).rect(WIRE_COMB[0] + 1, 1.8).extrude(WIRE_COMB[2] - 1.0))
+        blk = blk.cut(cq.Workplane("XY").workplane(offset=zt).center(x, (yc0 + yc1) / 2).rect(WIRE_COMB[0] + 1, 1.4).extrude(WIRE_COMB[2] + 1))
+        f = f.union(blk)
+    # (2) カメラのフラットケーブルの余りをしまう所: 向かい合う 2 つのかぎの下に、折りたたんだケーブルを差し込む (幅 17.2、高さ 3〜4.8)
+    hw, hx0, hx1 = FPC_TUCK_W / 2, FPC_TUCK_X[0], FPC_TUCK_X[1]
+    for sy in (-1, 1):
+        g = (cq.Workplane("YZ").polyline([(sy * hw, zt), (sy * (hw + 2.0), zt), (sy * (hw + 2.0), zt + 5.6), (sy * (hw - 1.8), zt + 5.6),
+                                          (sy * (hw - 1.8), zt + 4.8), (sy * hw, zt + 3.0)]).close().extrude(hx1 - hx0).translate((hx0, 0, 0)))
+        f = f.union(g)
     f = f.cut(notches(HEAD_M2 / 2, 10.0).translate((0, 0, zt)))       # M2 ねじ頭とドライバーの通り道 (柱を足したあとで切る)
     for dx, dy in CAM_HOLES:
         hp = cq.Workplane("XY").workplane(offset=zt + CAM_STANDOFF - 6).center(CAM_X + dx, CAM_Y + dy)
