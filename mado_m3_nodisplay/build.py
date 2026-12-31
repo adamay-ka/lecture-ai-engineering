@@ -113,6 +113,7 @@ NECK_H = 6.5 + abs(STAND_SCREW_Y) * (math.tan(math.radians(TILT)) - math.tan(mat
 # ── 外装の前後を留める M2 ねじ + ナット (長い通しねじの代わり) ──
 # 外装前から後ろへ伸ばした舌 (壁の厚みの中) と外装後の壁を、外から M2 ねじで貫き、内側のナットで締める。
 # 位置 (x, 外向きの角度): 底面 2 か所 (1 つは首の下に隠れる) + 左下の丸い所 1 か所
+LOCK_X, LOCK_Y, LOCK_R, LOCK_H = 8.0, 6.0, 2.0, 1.5   # 首のピン: 左右位置 / 前寄りの位置 / 半径 / 出る高さ
 JT_W, JT_H, JT_Z, JT_HOLE = 7.0, 5.0, 3.0, 2.3
 JOINTS = [("flat", -3.5, -90.0), ("flat", 11.0, -90.0)]   # 2 か所とも首の下に隠す (左はカメラ基板の端 x=-5 を避けた位置)
 # ── 裏ぶたを留める M2 ねじ + ナット: 外装後の柱を四角く太らせ、横からナットを差す溝を付ける ──
@@ -206,7 +207,7 @@ def make_skin():
     b = b.cut(notches(PILOT_M2 / 2, 7.0).translate((0, 0, RING_T - 7.0)))
     b = b.cut(notches(2.2, FRAME_T + 4.0).translate((0, 0, RING_T)))           # ねじ頭の逃げ
     h = D - COVER_T - ZS
-    for x, y, ang in ts_positions():                        # 裏ぶたねじの柱 (外装後の内壁, 割り面=印刷の底面から立つ)
+    for x, y, ang in cover_positions():                     # 裏ぶたねじの柱 (外装後の内壁, 割り面=印刷の底面から立つ)
         col = (cq.Workplane("XY").workplane(offset=ZS).circle(COLB_W / 2).extrude(h)          # 内側は丸める (Grove プラグを避ける)
                .union(cq.Workplane("XY").workplane(offset=ZS).center(4.0, 0).rect(8.0, COLB_W).extrude(h)))
         col = col.cut(cq.Workplane("XY").workplane(offset=ZS).circle(CLR_M2 / 2).extrude(h))
@@ -223,6 +224,22 @@ def make_skin():
     b = b.cut(cq.Workplane("XY").center(LED_X, 0).circle(1.0).extrude(RING_T))
     b = b.cut(cq.Workplane("XY").workplane(offset=RING_T).center(LED_X, 0).circle(1.7).extrude(6))
     return b.cut(stand_cutters()[1])
+
+
+def cover_positions():
+    """裏ぶたを留める M2 ねじ + ナット 2 本 (右上と左下の対角)。シャーシの 4 本の柱 (ts_positions) のうち 2 か所の真上"""
+    t = ts_positions()
+    return [t[0], t[3]]
+
+
+def lock_pins(r, h):
+    """首のピン (ワールドで垂直な円柱) を、本体の底面から深さ h ぶんだけ切り出してローカル座標で返す"""
+    c = None
+    for sx in (-1, 1):
+        k = cq.Workplane("XY").center(sx * LOCK_X, LOCK_Y).circle(r).extrude(FOOT_T + NECK_H + 40)
+        c = k if c is None else c.union(k)
+    c = to_local(c).mirror("YZ")
+    return c.intersect(cq.Workplane("XY").box(200, h + 5, 200, centered=(True, False, True)).translate((0, -H / 2 - 5, 0)))
 
 
 def joint_frames():
@@ -270,16 +287,9 @@ def split_skin(skin):
     # 上下の M2 ねじは壁に近く、ねじ頭とドライバーが壁の内面と合わせ目の舌に当たるので、そこだけ丸く逃がす
     front = front.cut(notches(HEAD_M2 / 2, ZS + 3.0 - (RING_T + FRAME_T)).translate((0, 0, RING_T + FRAME_T)))
     rear = skin.intersect(big(ZS, D + 1)).cut(lap(-1.05, 0.15))
-    # 前後を留める M2 ねじ + ナットの舌: 外装前の舌をそこだけ後ろへ伸ばし、外装後の壁の内側を同じ形にえぐる
-    cavx = stad(-WALL, ZS - 1).extrude(14)
-
-    def lapx(off, dz):
-        s = stad(off, ZS).extrude(JT_H + dz).union(stad(off, ZS + JT_H + dz).extrude(1.2, taper=45))
-        return s.cut(cavx)
-    front = front.union(lapx(-1.2, 0).intersect(joint_box(JT_W, 4, 4, ZS, ZS + 12)))
-    rear = rear.cut(lapx(-1.05, 0.15).intersect(joint_box(JT_W + 0.5, 4, 4, ZS, ZS + 12)))
-    hole = joint_cyl(JT_HOLE / 2, 1.0, 4.0)
-    front, rear = front.cut(hole), rear.cut(hole)
+    # 前後の固定: 首の上面に立てたピン 2 本が、外装前の底のくぼみにはまる。首はスタンドねじで外装後に留まるので、
+    # 首を付けると外装前が前へ抜けなくなる (舌を伸ばしてねじ + ナットで留める方式は、出っ張りが目立つのでやめた)。
+    front = front.cut(lock_pins(LOCK_R + 0.15, LOCK_H + 0.25))
     return front, rear
 
 
@@ -366,7 +376,7 @@ def make_honeycomb():
 def make_cover():
     z0 = D - COVER_T
     c = stad(-COVER_OFF - 0.2, z0).extrude(COVER_T)
-    pts = [(x, y) for x, y, _ in ts_positions()]
+    pts = [(x, y) for x, y, _ in cover_positions()]
     c = c.cut(cq.Workplane("XY").workplane(offset=z0).pushPoints(pts).circle(CLR_M25 / 2).extrude(COVER_T))
     c = c.cut(cq.Workplane("XY").workplane(offset=D - TS_HEAD_D).pushPoints(pts).circle(TS_HEAD_R).extrude(TS_HEAD_D))
     # XIAO: Type-C の口がぴったり通る穴。内側に基板の端 1.5mm が入るくぼみ (抜く力はくぼみの底、差す力はシャーシの受けで止まる)
@@ -418,7 +428,9 @@ def to_local(obj):
 def make_stand():
     above = to_world(cq.Workplane("XY").box(300, 100, 300, centered=(True, False, True)).translate((0, -H / 2, 0)))
     neck = slot(NECK_W, NECK_D, FOOT_T).extrude(NECK_H + 22).cut(above)
-    neck = neck.cut(to_world(joint_cyl(2.4, 2.2, 0.0).mirror("YZ")))        # 首の下に隠れる M2 ねじ頭の逃げ
+    for sx in (-1, 1):                                                      # 外装前をロックするピン (上面から LOCK_H 出る)
+        pin = cq.Workplane("XY").workplane(offset=FOOT_T).center(sx * LOCK_X, LOCK_Y).circle(LOCK_R).extrude(NECK_H + 40)
+        neck = neck.union(pin.cut(above.translate((0, 0, LOCK_H / math.cos(math.radians(TILT))))))
     foot = slot(FOOT_W, FOOT_D).extrude(FOOT_T).translate((0, -3.0, 0))
     foot = foot.faces(">Z").edges().fillet(1.5)
     for sx in (-1, 1):
@@ -592,7 +604,7 @@ def main():
     zh = ACR_RECESS + ACR_T + 0.1
     flip = lambda o, z: o.rotate((0, 0, 0), (0, 1, 0), 180).translate((0, 0, z))
     # 印刷向きに置き直して書き出し (すべてサポート無し)
-    export(p["skin_front"], PRINT_DIR, "MADO_S11_skin_front_white")                     # 前面が下
+    export(p["skin_front"], PRINT_DIR, "MADO_S11_skin_front_white" + TILT_TAG)                     # 前面が下
     export(p["skin_rear"].translate((0, 0, -ZS)), PRINT_DIR, "MADO_S12_skin_rear_white" + TILT_TAG)  # 割り面が下
     export(p["chassis"].translate((0, 0, -RING_T)), PRINT_DIR, "MADO_P02_chassis_black")
     export(p["hc"].translate((ACR_SX, 0, -zh)), PRINT_DIR, "MADO_P03_honeycomb")
